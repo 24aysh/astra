@@ -13,8 +13,8 @@ license-files = ["LICENSE"]
 dependencies = ["openai>=2.54.0,<3", "pydantic>=2.11.0,<3"]
 
 [project.urls]
-Homepage = "https://github.com/24aysh/legion"
-Issues = "https://github.com/24aysh/legion/issues"
+Homepage = "https://github.com/24aysh/astra"
+Issues = "https://github.com/24aysh/astra/issues"
 
 [dependency-groups]
 dev = ["build>=1.2", "httpx>=0.28", "mypy>=1.15", "pytest>=8.3", "pytest-asyncio>=0.25", "pytest-socket>=0.7", "ruff>=0.11"]
