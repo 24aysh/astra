@@ -17,7 +17,7 @@ from .exceptions import (
 from .llm import Usage
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
-_LOGGER = logging.getLogger("legion")
+_LOGGER = logging.getLogger("astra")
 
 
 @dataclass(frozen=True, init=False, repr=False)
@@ -60,7 +60,7 @@ class TaskResult:
 
 
 @dataclass(repr=False)
-class LegionResult:
+class AstraResult:
     output: str
     task_results: list[TaskResult]
     usage: Usage
@@ -75,11 +75,11 @@ class LegionResult:
         return self.output
 
     def __repr__(self) -> str:
-        return "LegionResult()"
+        return "AstraResult()"
 
 
-def _result(completed: list[TaskResult]) -> LegionResult:
-    return LegionResult(
+def _result(completed: list[TaskResult]) -> AstraResult:
+    return AstraResult(
         output=completed[-1].output if completed else "",
         task_results=list(completed),
         usage=Usage(
@@ -109,7 +109,7 @@ def _validate_input(value: str) -> None:
         raise OrchestrationInputError("input must be a nonblank string.")
 
 
-def _log_task(name: str, index: int, duration: float, status: str, result: LegionResult) -> None:
+def _log_task(name: str, index: int, duration: float, status: str, result: AstraResult) -> None:
     _LOGGER.debug(
         "Orchestration task finished",
         extra={
@@ -123,7 +123,7 @@ def _log_task(name: str, index: int, duration: float, status: str, result: Legio
     )
 
 
-def _log_run(duration: float, status: str, result: LegionResult) -> None:
+def _log_run(duration: float, status: str, result: AstraResult) -> None:
     _LOGGER.debug(
         "Orchestration run finished",
         extra={
@@ -136,7 +136,7 @@ def _log_run(duration: float, status: str, result: LegionResult) -> None:
 
 
 @dataclass(frozen=True, init=False, repr=False)
-class Legion:
+class Astra:
     tasks: tuple[Task, ...]
     agents: tuple[Agent, ...]
     _names: tuple[str, ...] = field(repr=False)
@@ -160,9 +160,9 @@ class Legion:
         object.__setattr__(self, "_names", names)
 
     def __repr__(self) -> str:
-        return "Legion()"
+        return "Astra()"
 
-    def run(self, input: str) -> LegionResult:
+    def run(self, input: str) -> AstraResult:
         _validate_input(input)
         started = time.monotonic()
         completed: list[TaskResult] = []
@@ -190,7 +190,7 @@ class Legion:
                 _result(completed),
             )
 
-    async def arun(self, input: str) -> LegionResult:
+    async def arun(self, input: str) -> AstraResult:
         _validate_input(input)
         started = time.monotonic()
         completed: list[TaskResult] = []

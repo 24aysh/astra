@@ -21,7 +21,7 @@ from .exceptions import (
 from .llm import Usage
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
-_LOGGER = logging.getLogger("legion")
+_LOGGER = logging.getLogger("astra")
 _INSTRUCTION = (
     "You are coordinating a fixed set of tasks. Reply with exactly one JSON object and no code "
     "fence or commentary. At assignment, choose one remaining task and one approved worker, "
@@ -310,7 +310,7 @@ def _decision_status(phase: Literal["assignment", "review"], choice: dict[str, A
 
 
 @dataclass(frozen=True, init=False, repr=False)
-class HierarchicalLegion:
+class HierarchicalAstra:
     tasks: tuple[HierarchicalTask, ...]
     manager: Agent
     workers: Mapping[str, Agent]
@@ -362,7 +362,7 @@ class HierarchicalLegion:
         object.__setattr__(self, "_names", names)
 
     def __repr__(self) -> str:
-        return "HierarchicalLegion()"
+        return "HierarchicalAstra()"
 
     def _start(self, input: str) -> _Run:
         if not isinstance(input, str) or not input.strip():

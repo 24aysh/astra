@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeAsyncClient, FakeClient, legacy_request, response, responses_view
 
-from legion import (
+from astra import (
     LLM,
     Agent,
-    HierarchicalLegion,
+    HierarchicalAstra,
     HierarchicalTask,
     HierarchyConfigurationError,
     HierarchyLimitError,
@@ -74,7 +74,7 @@ def setup(manager_answers, worker_answers, *, async_mode=False, revisions=2, dec
     worker_client = client_type(*worker_answers)
     manager = agent(manager_client, "Manager")
     worker = agent(worker_client, "Researcher")
-    hierarchy = HierarchicalLegion(
+    hierarchy = HierarchicalAstra(
         tasks=[
             HierarchicalTask(name="research", description=" Research ", expected_output=" Facts ")
         ],
@@ -103,7 +103,7 @@ def test_F1_F2_F3_configuration_and_v5_compatibility():
     with pytest.raises(TypeError):
         Task(description="x", expected_output="y")
     config = dict(tasks=[item], manager=manager, workers={"worker": worker})
-    hierarchy = HierarchicalLegion(**config)
+    hierarchy = HierarchicalAstra(**config)
     assert hierarchy.tasks == (item,) and hierarchy.manager is manager
     assert list(hierarchy.workers) == ["worker"]
     config["workers"]["new"] = agent(Scripted())
@@ -127,7 +127,7 @@ def test_F1_F2_F3_configuration_and_v5_compatibility():
     ]
     for change in invalid:
         with pytest.raises(HierarchyConfigurationError):
-            HierarchicalLegion(**(config | change))
+            HierarchicalAstra(**(config | change))
     assert hierarchy.max_manager_decisions == 32
     assert hierarchy.max_revisions_per_task == 2
 
@@ -140,9 +140,9 @@ def test_F1_F2_F3_configuration_and_v5_compatibility():
         llm=LLM("m", client=Scripted()), role="Manager", goal="Help", tools=[helper]
     )
     with pytest.raises(HierarchyConfigurationError):
-        HierarchicalLegion(tasks=[item], manager=tool_manager, workers={"worker": worker})
+        HierarchicalAstra(tasks=[item], manager=tool_manager, workers={"worker": worker})
     with pytest.raises(HierarchyConfigurationError):
-        HierarchicalLegion(
+        HierarchicalAstra(
             tasks=[
                 HierarchicalTask(description="x", expected_output="y", name="task_2"),
                 item,
@@ -197,7 +197,7 @@ def test_F8_F17_task_order_and_all_prior_outputs():
     )
     worker = Scripted("draft", "facts", "checked")
     writer = agent(worker)
-    hierarchy = HierarchicalLegion(
+    hierarchy = HierarchicalAstra(
         tasks=[
             HierarchicalTask(name="research", description="research", expected_output="facts"),
             HierarchicalTask(name="write", description="write", expected_output="draft"),
@@ -276,7 +276,7 @@ def test_F11_F12_invalid_manager_control(bad, reason):
 def test_F13_F14_failure_and_safe_partial(caplog):
     failure = ValueError("secret-failure")
     hierarchy, _, _ = setup([choose()], [failure])
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         with pytest.raises(HierarchyTaskError) as caught:
             hierarchy.run("secret-input")
     error = caught.value
@@ -331,7 +331,7 @@ async def test_F15_F16_async_parity_and_cancellation():
 
     manager_client = Waiting()
     worker_client = AsyncScripted("facts")
-    hierarchy = HierarchicalLegion(
+    hierarchy = HierarchicalAstra(
         tasks=[HierarchicalTask(description="task", expected_output="text")],
         manager=agent(manager_client),
         workers={"worker": agent(worker_client)},
@@ -383,7 +383,7 @@ async def test_F16_concurrent_runs_isolate_handoffs():
             return responses_view(raw(answer))
 
     manager, worker = DynamicManager(), DynamicWorker()
-    hierarchy = HierarchicalLegion(
+    hierarchy = HierarchicalAstra(
         tasks=[HierarchicalTask(name="research", description="research", expected_output="text")],
         manager=agent(manager),
         workers={"researcher": agent(worker)},
@@ -400,7 +400,7 @@ def test_F19_metadata_logging(caplog):
     hierarchy, _, _ = setup(
         [choose(), revise("private feedback"), '{"action":"accept"}'], ["private output", "done"]
     )
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         hierarchy.run("private input")
     records = [
         record for record in caplog.records if record.message == "Hierarchy operation finished"

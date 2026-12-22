@@ -1,6 +1,6 @@
 """Strict downstream typing for the v5.3 public API."""
 
-from legion import Agent, EvaluatorOptimizer, OptimizationResult, Task
+from astra import Agent, EvaluatorOptimizer, OptimizationResult, Task
 
 
 def refine(task: Task, critic: Agent) -> OptimizationResult:

@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "legion-sdk"
+name = "astra-agents"
 version = "9.1.0"
 description = "A typed OpenAI Responses SDK for agents, tools, and multi-agent orchestration."
 readme = "README.md"
@@ -14,7 +14,7 @@ dependencies = ["openai>=2.54.0,<3", "pydantic>=2.11.0,<3"]
 dev = ["build>=1.2", "httpx>=0.28", "mypy>=1.15", "pytest>=8.3", "pytest-asyncio>=0.25", "pytest-socket>=0.7", "ruff>=0.11"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/legion"]
+packages = ["src/astra"]
 
 [tool.hatch.build.targets.sdist]
 include = [

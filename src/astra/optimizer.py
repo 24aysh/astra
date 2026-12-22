@@ -18,7 +18,7 @@ from .exceptions import (
 from .llm import Usage
 from .orchestration import Task, TaskResult, _input, _validate_input
 
-_LOGGER = logging.getLogger("legion")
+_LOGGER = logging.getLogger("astra")
 _REVIEW_INSTRUCTION = (
     "Review the draft against the original request, task, and expected output. "
     'Reply with only one JSON object with exactly these fields: "accepted" (a boolean) '

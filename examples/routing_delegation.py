@@ -5,7 +5,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 from typing import Any
 
-from legion import LLM, Agent, Route, Router
+from astra import LLM, Agent, Route, Router
 
 
 def reply(text: str) -> SimpleNamespace:

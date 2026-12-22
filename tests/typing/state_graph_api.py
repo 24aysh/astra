@@ -2,7 +2,7 @@
 
 from typing import TypedDict
 
-from legion import END, START, CompiledStateGraph, StateGraph, StateGraphExecutionError
+from astra import END, START, CompiledStateGraph, StateGraph, StateGraphExecutionError
 
 
 class State(TypedDict):

@@ -5,12 +5,12 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from legion import LLM, Agent, Memory, MemoryPolicy, OpenAIEmbedder
+from astra import LLM, Agent, Memory, MemoryPolicy, OpenAIEmbedder
 
 
 def main() -> None:
-    path = Path(os.getenv("LEGION_MEMORY_DB", ".legion-memory-live.db"))
-    model = os.getenv("LEGION_MODEL", "gpt-6-luna")
+    path = Path(os.getenv("ASTRA_MEMORY_DB", ".astra-memory-live.db"))
+    model = os.getenv("ASTRA_MODEL", "gpt-6-luna")
     namespace = "ayush-live-example"
 
     memory = Memory(

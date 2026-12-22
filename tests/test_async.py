@@ -7,7 +7,7 @@ from conftest import FakeAsyncClient, FakeClient, response
 from test_errors import sdk_error
 from test_transport import MESSAGES, PAYLOAD
 
-from legion import LLM, ConfigurationError, InvalidMessageError, LLMError
+from astra import LLM, ConfigurationError, InvalidMessageError, LLMError
 
 
 async def test_A13_partial_injection():
@@ -115,7 +115,7 @@ async def test_A5_A6_A7_A8_A18_A23_async_configuration(caplog):
 
     client = FakeAsyncClient()
     llm = LLM("m", async_client=client, temperature=0.2, max_tokens=10, user="first")
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         await llm.acomplete(MESSAGES, temperature=None, user="second", timeout=2)
     assert client.calls[0] == {
         "model": "m",

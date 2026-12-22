@@ -53,7 +53,7 @@ START: Final[str] = "__start__"
 END: Final[str] = "__end__"
 
 _NAME = re.compile(r"[A-Za-z][A-Za-z0-9_-]{0,63}\Z")
-_LOGGER = logging.getLogger("legion")
+_LOGGER = logging.getLogger("astra")
 
 
 def _name(value: object) -> bool:
@@ -790,11 +790,11 @@ class CompiledStateGraph(Generic[StateT]):
 
     def graph(self) -> str:
         ids = {name: f"n{index}" for index, name in enumerate(self._nodes)}
-        ids[START] = "legion_start"
-        ids[END] = "legion_end"
-        lines = ["flowchart TD", '    legion_start(["START"])']
+        ids[START] = "astra_start"
+        ids[END] = "astra_end"
+        lines = ["flowchart TD", '    astra_start(["START"])']
         lines.extend(f'    n{index}["{name}"]' for index, name in enumerate(self._nodes))
-        lines.append('    legion_end(["END"])')
+        lines.append('    astra_end(["END"])')
         for edge in self._edges:
             arrow = "-->" if edge.label is None else f"-.->|{edge.label}|"
             lines.append(f"    {ids[edge.source]} {arrow} {ids[edge.target]}")

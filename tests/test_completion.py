@@ -3,7 +3,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeAsyncClient, FakeClient, response
 
-from legion import LLM, LLMError, Message
+from astra import LLM, LLMError, Message
 
 
 def test_A1_A3_sync_completion():

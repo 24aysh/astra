@@ -1,9 +1,9 @@
 """F20: public v5.1 hierarchy API under strict typing."""
 
-from legion import (
+from astra import (
     Agent,
     DelegationAttempt,
-    HierarchicalLegion,
+    HierarchicalAstra,
     HierarchicalResult,
     HierarchicalTask,
     HierarchicalTaskResult,
@@ -16,7 +16,7 @@ from legion import (
 
 def run_hierarchy(manager: Agent, worker: Agent) -> HierarchicalResult:
     task = HierarchicalTask(description="Research", expected_output="Facts", name="research")
-    team = HierarchicalLegion(tasks=[task], manager=manager, workers={"worker": worker})
+    team = HierarchicalAstra(tasks=[task], manager=manager, workers={"worker": worker})
     result = team.run("Explain")
     item: HierarchicalTaskResult = result["research"]
     attempt: DelegationAttempt = result.attempts[0]
@@ -29,5 +29,5 @@ def run_hierarchy(manager: Agent, worker: Agent) -> HierarchicalResult:
     return result
 
 
-async def arun_hierarchy(team: HierarchicalLegion) -> HierarchicalResult:
+async def arun_hierarchy(team: HierarchicalAstra) -> HierarchicalResult:
     return await team.arun("Explain")

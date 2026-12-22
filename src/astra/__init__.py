@@ -1,4 +1,4 @@
-"""Legion's public SDK API."""
+"""Astra's public SDK API."""
 
 from .agent import Agent as Agent
 from .agent import AgentResult as AgentResult
@@ -13,6 +13,7 @@ from .context import ContextPolicy as ContextPolicy
 from .context import Conversation as Conversation
 from .exceptions import AgentConfigurationError as AgentConfigurationError
 from .exceptions import AgentError as AgentError
+from .exceptions import AstraError as AstraError
 from .exceptions import AuthenticationError as AuthenticationError
 from .exceptions import BadRequestError as BadRequestError
 from .exceptions import CheckpointBusyError as CheckpointBusyError
@@ -30,7 +31,6 @@ from .exceptions import HierarchyLimitError as HierarchyLimitError
 from .exceptions import HierarchyTaskError as HierarchyTaskError
 from .exceptions import InvalidMemoryError as InvalidMemoryError
 from .exceptions import InvalidMessageError as InvalidMessageError
-from .exceptions import LegionError as LegionError
 from .exceptions import LLMConnectionError as LLMConnectionError
 from .exceptions import LLMError as LLMError
 from .exceptions import LLMTimeoutError as LLMTimeoutError
@@ -65,7 +65,7 @@ from .exceptions import ToolCallError as ToolCallError
 from .exceptions import ToolDefinitionError as ToolDefinitionError
 from .exceptions import ToolExecutionError as ToolExecutionError
 from .hierarchy import DelegationAttempt as DelegationAttempt
-from .hierarchy import HierarchicalLegion as HierarchicalLegion
+from .hierarchy import HierarchicalAstra as HierarchicalAstra
 from .hierarchy import HierarchicalResult as HierarchicalResult
 from .hierarchy import HierarchicalTask as HierarchicalTask
 from .hierarchy import HierarchicalTaskResult as HierarchicalTaskResult
@@ -96,11 +96,11 @@ from .optimizer import EvaluatorOptimizer as EvaluatorOptimizer
 from .optimizer import OptimizationPartialResult as OptimizationPartialResult
 from .optimizer import OptimizationResult as OptimizationResult
 from .optimizer import OptimizationRound as OptimizationRound
-from .orchestration import Legion as Legion
-from .orchestration import LegionResult as LegionResult
+from .orchestration import Astra as Astra
+from .orchestration import AstraResult as AstraResult
 from .orchestration import Task as Task
 from .orchestration import TaskResult as TaskResult
-from .parallel import ParallelLegion as ParallelLegion
+from .parallel import ParallelAstra as ParallelAstra
 from .parallel import ParallelPartialResult as ParallelPartialResult
 from .parallel import ParallelResult as ParallelResult
 from .reliability import RetryPolicy as RetryPolicy

@@ -9,17 +9,17 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeAsyncClient, FakeClient, response
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     ContextBudgetExceededError,
+    ParallelAstra,
     ParallelConfigurationError,
-    ParallelLegion,
     ParallelMergerError,
     ParallelTaskError,
     Task,
 )
-from legion.exceptions import OrchestrationInputError
+from astra.exceptions import OrchestrationInputError
 
 
 def reply(text: str, prompt: int = 2, completion: int = 3):
@@ -50,7 +50,7 @@ def test_G1_G2_configuration_and_readonly():
     first, second = task(FakeClient(), "a"), task(FakeClient(), "b")
     merger = agent(FakeClient(), "merger")
     supplied = [first, second]
-    runner = ParallelLegion(tasks=supplied, merger=first.agent)
+    runner = ParallelAstra(tasks=supplied, merger=first.agent)
     supplied.clear()
     assert runner.tasks == (first, second)
     assert runner.merger is first.agent
@@ -69,12 +69,12 @@ def test_G1_G2_configuration_and_readonly():
         {},
     ):
         with pytest.raises(ParallelConfigurationError):
-            ParallelLegion(tasks=items, merger=merger)
+            ParallelAstra(tasks=items, merger=merger)
     for cap in (0, -1, 2.5, True):
         with pytest.raises(ParallelConfigurationError):
-            ParallelLegion(tasks=[first, second], merger=merger, max_concurrency=cap)
+            ParallelAstra(tasks=[first, second], merger=merger, max_concurrency=cap)
     with pytest.raises(ParallelConfigurationError):
-        ParallelLegion(tasks=[first, second], merger="invalid")
+        ParallelAstra(tasks=[first, second], merger="invalid")
 
 
 def test_G3_G7_G8_exact_handoff_ordered_result_and_usage():
@@ -84,7 +84,7 @@ def test_G3_G7_G8_exact_handoff_ordered_result_and_usage():
     ]
     merger_client = FakeClient(reply("combined", 7, 8))
     tasks = [task(client, name) for client, name in zip(clients, ("one", "two", "three"))]
-    runner = ParallelLegion(tasks=tasks, merger=agent(merger_client, "merger"), max_concurrency=2)
+    runner = ParallelAstra(tasks=tasks, merger=agent(merger_client, "merger"), max_concurrency=2)
     for invalid in ("", "   ", 42):
         with pytest.raises(OrchestrationInputError):
             runner.run(invalid)
@@ -123,7 +123,7 @@ def test_G4_G6_sync_overlap_and_active_loop():
             return super().create(**kwargs)
 
     workers = [task(GatedClient(reply(str(i))), f"t{i}") for i in range(3)]
-    runner = ParallelLegion(tasks=workers, merger=agent(FakeClient(), "merger"), max_concurrency=3)
+    runner = ParallelAstra(tasks=workers, merger=agent(FakeClient(), "merger"), max_concurrency=3)
     assert [item.output for item in runner.run("work").task_results] == ["0", "1", "2"]
 
     async def in_loop():
@@ -147,7 +147,7 @@ async def test_G4_G6_async_overlap_and_order():
             return await super().create(**kwargs)
 
     workers = [task(GatedClient(reply(str(i))), f"t{i}") for i in range(3)]
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=workers, merger=agent(FakeAsyncClient(), "merger"), max_concurrency=3
     )
     result = await asyncio.wait_for(runner.arun("work"), 6)
@@ -172,7 +172,7 @@ def test_G9_G10_sync_failure_waits_and_partial():
                 second_finished.set()
 
     later = FakeClient()
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(Failing(), "failed"), task(Succeeding(), "good"), task(later, "later")],
         merger=agent(FakeClient(), "merger"),
         max_concurrency=2,
@@ -192,7 +192,7 @@ def test_G9_G10_sync_failure_waits_and_partial():
     never = FakeClient()
     # A single slot cannot admit the later worker after observing this failure.
     with pytest.raises(ParallelTaskError):
-        ParallelLegion(
+        ParallelAstra(
             tasks=[first, task(never, "later")],
             merger=agent(FakeClient(), "merger"),
             max_concurrency=1,
@@ -221,7 +221,7 @@ async def test_G9_G12_async_failure_cancels_sibling_and_external_cancellation():
     waiting = Waiting()
     later = FakeAsyncClient()
     merger = FakeAsyncClient()
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(waiting, "waiting"), task(Failing(), "failed"), task(later, "later")],
         merger=agent(merger, "merger"),
         max_concurrency=2,
@@ -234,7 +234,7 @@ async def test_G9_G12_async_failure_cancels_sibling_and_external_cancellation():
 
     waiting_started.clear()
     waiting_cancelled.clear()
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(waiting, "waiting"), task(FakeAsyncClient(), "other")],
         merger=agent(merger, "merger"),
         max_concurrency=1,
@@ -254,8 +254,8 @@ def test_G11_G14_merger_failure_and_safe_logging(caplog):
         task(FakeClient(reply("other-output")), "b"),
     ]
     merger = FakeClient(error=ValueError("secret-error"))
-    runner = ParallelLegion(tasks=workers, merger=agent(merger, "merger"))
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    runner = ParallelAstra(tasks=workers, merger=agent(merger, "merger"))
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         with pytest.raises(ParallelMergerError) as caught:
             runner.run("secret-input")
     assert caught.value.__cause__ is merger.error
@@ -286,7 +286,7 @@ def test_G11_G14_merger_failure_and_safe_logging(caplog):
 
     budget_merger = BudgetMerger(llm=LLM("m", client=FakeClient()), role="merger", goal="help")
     with pytest.raises(ParallelMergerError) as budget_error:
-        ParallelLegion(tasks=workers, merger=budget_merger).run("work")
+        ParallelAstra(tasks=workers, merger=budget_merger).run("work")
     assert isinstance(budget_error.value.__cause__, ContextBudgetExceededError)
 
 
@@ -296,7 +296,7 @@ def test_G12_control_signal_unwrapped():
             raise KeyboardInterrupt
 
     later = FakeClient()
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(Interrupt(), "interrupt"), task(later, "later")],
         merger=agent(FakeClient(), "merger"),
         max_concurrency=1,
@@ -307,11 +307,11 @@ def test_G12_control_signal_unwrapped():
 
 
 def test_G15_public_exports():
-    from legion import ParallelPartialResult, ParallelResult
+    from astra import ParallelPartialResult, ParallelResult
 
-    assert ParallelLegion.__module__ == "legion.parallel"
-    assert ParallelResult.__module__ == "legion.parallel"
-    assert ParallelPartialResult.__module__ == "legion.parallel"
+    assert ParallelAstra.__module__ == "astra.parallel"
+    assert ParallelResult.__module__ == "astra.parallel"
+    assert ParallelPartialResult.__module__ == "astra.parallel"
 
 
 @pytest.mark.asyncio
@@ -338,7 +338,7 @@ async def test_G5_async_capacity_and_fifo():
                 active -= 1
 
     clients = [Gated(i) for i in range(4)]
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(client) for client in clients],
         merger=agent(FakeAsyncClient(), "merger"),
         max_concurrency=2,
@@ -383,7 +383,7 @@ def test_G5_sync_capacity_and_fifo():
                     state["active"] -= 1
 
     clients = [Gated(i) for i in range(4)]
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(client) for client in clients],
         merger=agent(FakeClient(), "merger"),
         max_concurrency=2,
@@ -429,7 +429,7 @@ def test_G10_two_failures_sorted_by_definition():
             barrier.wait()
             raise ValueError(self.label)
 
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(Failing("one"), "one"), task(Failing("two"), "two")],
         merger=agent(FakeClient(), "merger"),
     )
@@ -443,7 +443,7 @@ def test_G10_two_failures_sorted_by_definition():
 @pytest.mark.asyncio
 async def test_G13_concurrent_runs_isolated():
     clients = [FakeAsyncClient(reply("a")), FakeAsyncClient(reply("b"))]
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=[task(client) for client in clients],
         merger=agent(FakeAsyncClient(reply("merged")), "merger"),
     )

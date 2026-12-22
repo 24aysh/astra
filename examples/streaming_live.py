@@ -7,7 +7,7 @@ import asyncio
 import os
 from collections.abc import AsyncIterator, Iterable
 
-from legion import LLM, Agent, Message, StreamEvent
+from astra import LLM, Agent, Message, StreamEvent
 
 
 def show(events: Iterable[StreamEvent]) -> None:
@@ -37,7 +37,7 @@ async def show_async(events: AsyncIterator[StreamEvent]) -> None:
 async def main() -> None:
     # Reasoning models spend output tokens before any text; a tight limit ends the stream
     # as incomplete (StreamInterruptedError with reason "max_output_tokens").
-    llm = LLM(os.getenv("LEGION_MODEL", "gpt-6-luna"), max_tokens=1024)
+    llm = LLM(os.getenv("ASTRA_MODEL", "gpt-6-luna"), max_tokens=1024)
 
     print("LLM stream:")
     show(llm.stream([Message(role="user", content="Explain a SQLite checkpoint briefly.")]))

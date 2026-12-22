@@ -6,7 +6,7 @@ import httpx
 import openai
 import pytest
 
-from legion import LLM, Agent, ContextPolicy, Conversation, Message, RateLimitError
+from astra import LLM, Agent, ContextPolicy, Conversation, Message, RateLimitError
 
 
 def test_D8_D10_D13_real_sdk_transport(monkeypatch):

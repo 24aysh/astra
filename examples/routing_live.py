@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import os
 
-from legion import LLM, Agent, Route, Router
+from astra import LLM, Agent, Route, Router
 
 
 def main() -> None:
-    model = os.getenv("LEGION_MODEL", "gpt-6-luna")
+    model = os.getenv("ASTRA_MODEL", "gpt-6-luna")
     llm = LLM(model, max_tokens=512)
     router = Router(
         router=Agent(

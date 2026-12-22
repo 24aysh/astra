@@ -1,20 +1,20 @@
-"""Run with: uv run --env-file .env python examples/hierarchical_legion_live.py"""
+"""Run with: uv run --env-file .env python examples/hierarchical_astra_live.py"""
 
 import logging
 import os
 
-from legion import LLM, Agent, HierarchicalLegion, HierarchicalTask
+from astra import LLM, Agent, HierarchicalAstra, HierarchicalTask
 
 
 class HierarchyFlowOnly(logging.Filter):
     """Show the hierarchy's structured events, without model prompts or outputs."""
 
     def filter(self, record: logging.LogRecord) -> bool:
-        return record.name == "legion" and record.msg == "Hierarchy operation finished"
+        return record.name == "astra" and record.msg == "Hierarchy operation finished"
 
 
 def enable_flow_logging() -> None:
-    logger = logging.getLogger("legion")
+    logger = logging.getLogger("astra")
     logger.setLevel(logging.DEBUG)
     handler = logging.StreamHandler()
     handler.addFilter(HierarchyFlowOnly())
@@ -30,7 +30,7 @@ def enable_flow_logging() -> None:
 
 def main() -> None:
     enable_flow_logging()
-    model = os.getenv("LEGION_MODEL", "gpt-6-luna")
+    model = os.getenv("ASTRA_MODEL", "gpt-6-luna")
 
     manager = Agent(
         llm=LLM(model, max_tokens=1200, timeout=90),
@@ -53,7 +53,7 @@ def main() -> None:
         persona="Define jargon and include one concrete example and one limitation.",
     )
 
-    team = HierarchicalLegion(
+    team = HierarchicalAstra(
         tasks=[
             HierarchicalTask(
                 name="research",

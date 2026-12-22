@@ -16,20 +16,20 @@ import openai
 import pytest
 from conftest import response, responses_view
 
-from legion import (
+from astra import (
     LLM,
     MEMORY_EXTRACTION_PREFIX,
     MEMORY_SUMMARY_PROMPT,
     RECALL_HEADER,
     Agent,
     AgentConfigurationError,
+    Astra,
     ContextBudgetExceededError,
     ContextPolicy,
     Conversation,
     ConversationStore,
     EmbeddingMismatchError,
     InvalidMemoryError,
-    Legion,
     LLMError,
     Memory,
     MemoryPolicy,
@@ -473,7 +473,7 @@ def test_M21_orchestration_uses_configured_memory(tmp_path: Path) -> None:
         goal="Answer",
         memory=MemoryPolicy(subject, auto_update=False),
     )
-    workflow = Legion(tasks=[Task(description="Answer", expected_output="One word", agent=agent)])
+    workflow = Astra(tasks=[Task(description="Answer", expected_output="One word", agent=agent)])
     assert workflow.run("What does Ada like?").output == "teal"
     assert RECALL_HEADER in responses.calls[0]["input"][1]["content"]
 
@@ -594,7 +594,7 @@ async def test_M16_async_chunk_summary(tmp_path: Path) -> None:
 
 def test_M22_metadata_only_logs(tmp_path: Path, caplog: pytest.LogCaptureFixture) -> None:
     subject, _ = memory(tmp_path / "m.db")
-    caplog.set_level(logging.DEBUG, logger="legion")
+    caplog.set_level(logging.DEBUG, logger="astra")
     secret = "private fact marker"
     subject.add(secret, metadata={"private": secret})
     subject.search(secret)
@@ -609,7 +609,7 @@ def test_M22_api_key_redacted_from_memory_metadata_logs(
     key = "test-private-key"
     embedder = OpenAIEmbedder(api_key=key, client=SimpleNamespace(embeddings=Embeddings()))
     subject = Memory(tmp_path / "m.db", namespace=f"user-{key}", embedder=embedder)
-    caplog.set_level(logging.DEBUG, logger="legion")
+    caplog.set_level(logging.DEBUG, logger="astra")
     subject.add("a fact")
     assert key not in caplog.text
 

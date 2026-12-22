@@ -1,9 +1,9 @@
-"""Run an offline two-agent handoff: uv run python examples/sequential_legion.py"""
+"""Run an offline two-agent handoff: uv run python examples/sequential_astra.py"""
 
 from copy import deepcopy
 from types import SimpleNamespace
 
-from legion import LLM, Agent, Legion, Task
+from astra import LLM, Agent, Astra, Task
 
 
 class Output(SimpleNamespace):
@@ -60,7 +60,7 @@ def main() -> None:
         role="Writer",
         goal="Write a concise explanation",
     )
-    workflow = Legion(
+    workflow = Astra(
         tasks=[
             Task(
                 name="research",

@@ -2,13 +2,13 @@
 
 import os
 
-from legion import LLM, Agent, ContextPolicy, Conversation
+from astra import LLM, Agent, ContextPolicy, Conversation
 
 
 def main() -> None:
-    model = os.getenv("LEGION_MODEL", "gpt-6-luna")
-    context_tokens = int(os.getenv("LEGION_CONTEXT_TOKENS", "128000"))
-    output_reserve = int(os.getenv("LEGION_OUTPUT_RESERVE", "4096"))
+    model = os.getenv("ASTRA_MODEL", "gpt-6-luna")
+    context_tokens = int(os.getenv("ASTRA_CONTEXT_TOKENS", "128000"))
+    output_reserve = int(os.getenv("ASTRA_OUTPUT_RESERVE", "4096"))
 
     agent = Agent(
         llm=LLM(model, max_tokens=512, timeout=60),
@@ -22,7 +22,7 @@ def main() -> None:
 
     conversation = Conversation()
     prompts = (
-        "Remember that my project is named Legion and its mascot is an eagle.",
+        "Remember that my project is named Astra and its mascot is an eagle.",
         "What is my project called, and what is its mascot?",
         "My girlfriend name is Anna",
         "What's my girlfriend name?",

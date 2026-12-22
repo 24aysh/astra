@@ -14,7 +14,7 @@ from .exceptions import ParallelConfigurationError, ParallelMergerError, Paralle
 from .llm import Usage
 from .orchestration import Task, TaskResult, _input, _validate_input
 
-_LOGGER = logging.getLogger("legion")
+_LOGGER = logging.getLogger("astra")
 _MERGE_INSTRUCTION = (
     "Combine the task outputs into one coherent answer to the original request. "
     "Use relevant findings from every task and note disagreements or uncertainty. "
@@ -91,7 +91,7 @@ def _merger_input(original: str, results: Sequence[TaskResult]) -> str:
 
 
 @dataclass(frozen=True, init=False, repr=False)
-class ParallelLegion:
+class ParallelAstra:
     tasks: tuple[Task, ...]
     merger: Agent
     max_concurrency: int
@@ -120,7 +120,7 @@ class ParallelLegion:
         object.__setattr__(self, "_names", names)
 
     def __repr__(self) -> str:
-        return "ParallelLegion()"
+        return "ParallelAstra()"
 
     def _sync_worker(self, index: int, original: str, in_flight: int) -> TaskResult:
         task = self.tasks[index]

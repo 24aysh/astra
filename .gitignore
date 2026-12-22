@@ -18,12 +18,15 @@ build/
 !.env.example
 .aws/
 .codex/
-/.legion-memory-live.db*
-/.legion-checkpoint-live.db*
-/.legion-sqlite-checkpoint-live.db*
+/.astra-memory-live.db*
+/.astra-checkpoint-live.db*
+/.astra-sqlite-checkpoint-live.db*
 
 # Editors / OS
 .idea/
 .vscode/
 .DS_Store
 specs/
+/.legion-memory-live.db*
+/.legion-checkpoint-live.db*
+/.legion-sqlite-checkpoint-live.db*

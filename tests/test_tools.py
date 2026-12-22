@@ -5,7 +5,7 @@ from enum import Enum
 import pytest
 from pydantic import BaseModel
 
-from legion import Tool, ToolDefinitionError, tool
+from astra import Tool, ToolDefinitionError, tool
 
 
 class Color(str, Enum):

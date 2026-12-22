@@ -10,7 +10,7 @@ import json
 import os
 from typing import TypedDict
 
-from legion import END, LLM, START, Agent, StateGraph, tool
+from astra import END, LLM, START, Agent, StateGraph, tool
 
 
 class CalculatorState(TypedDict):
@@ -27,7 +27,7 @@ def add(a: int, b: int) -> int:
 
 def main() -> None:
     calculator = Agent(
-        llm=LLM(os.getenv("LEGION_MODEL", "gpt-6-luna"), max_tokens=128),
+        llm=LLM(os.getenv("ASTRA_MODEL", "gpt-6-luna"), max_tokens=128),
         role="Calculator",
         goal="Use the add tool for every addition",
         tools=[add],

@@ -1,6 +1,6 @@
 """D23: public v4.0 API remains usable under strict typing."""
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     CompactionEvent,

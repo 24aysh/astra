@@ -9,7 +9,7 @@ import httpx
 import openai
 import pytest
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentConfigurationError,
@@ -315,7 +315,7 @@ def test_incomplete_event_reports_reason() -> None:
         (SimpleNamespace(type="error", code="server_error"), StreamInterruptedError),
     ],
 )
-def test_failed_stream_events_map_to_legion_errors(event: Any, error: type[Exception]) -> None:
+def test_failed_stream_events_map_to_astra_errors(event: Any, error: type[Exception]) -> None:
     stream = SyncStream([event])
     with pytest.raises(error):
         list(LLM("m", client=stream_client(stream)).stream([Message(role="user", content="hi")]))

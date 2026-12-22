@@ -1,9 +1,9 @@
 """E19: public v5.0 orchestration API under strict typing."""
 
-from legion import (
+from astra import (
     Agent,
-    Legion,
-    LegionResult,
+    Astra,
+    AstraResult,
     OrchestrationConfigurationError,
     OrchestrationError,
     OrchestrationInputError,
@@ -13,9 +13,9 @@ from legion import (
 )
 
 
-def run_workflow(agent: Agent) -> tuple[TaskResult, LegionResult]:
+def run_workflow(agent: Agent) -> tuple[TaskResult, AstraResult]:
     task = Task(description="Research", expected_output="Facts", agent=agent, name="research")
-    workflow = Legion(tasks=[task])
+    workflow = Astra(tasks=[task])
     agents: tuple[Agent, ...] = workflow.agents
     result = workflow.run("Explain")
     item: TaskResult = result["research"]
@@ -28,5 +28,5 @@ def run_workflow(agent: Agent) -> tuple[TaskResult, LegionResult]:
     return item, result
 
 
-async def arun_workflow(workflow: Legion) -> LegionResult:
+async def arun_workflow(workflow: Astra) -> AstraResult:
     return await workflow.arun("Explain")

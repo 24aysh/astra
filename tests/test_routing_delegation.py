@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from test_agent_tools import ScriptedAsyncClient, ScriptedClient, final, tool_reply
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentConfigurationError,
@@ -172,7 +172,7 @@ def test_V17_delegation_logs_omit_content(caplog):
         final("SECRET worker output"),
         final("SECRET final output"),
     )
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         make_agent(client, delegation=True).run("SECRET input")
     assert any(hasattr(record, "worker_ordinal") for record in caplog.records)
     assert any(getattr(record, "delegation_count", None) == 1 for record in caplog.records)
@@ -329,7 +329,7 @@ def test_V17_routing_logs_omit_request_and_descriptions(caplog):
         ScriptedClient(final("SECRET output")),
         ScriptedClient(),
     )
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         router.run("SECRET request")
     assert any(getattr(record, "route_name", None) == "billing" for record in caplog.records)
     assert all("SECRET" not in str(record.__dict__) for record in caplog.records)

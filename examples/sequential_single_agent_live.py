@@ -2,18 +2,18 @@
 
 import os
 
-from legion import LLM, Agent, Legion, Task
+from astra import LLM, Agent, Astra, Task
 
 
 def main() -> None:
     worker = Agent(
-        llm=LLM(os.getenv("LEGION_MODEL", "gpt-6-luna"), max_tokens=1200, timeout=60),
+        llm=LLM(os.getenv("ASTRA_MODEL", "gpt-6-luna"), max_tokens=1200, timeout=60),
         role="Technical researcher and writer",
         goal="Find reliable foundational facts and explain them clearly",
         persona="Be precise, concise, and honest about uncertainty.",
     )
 
-    workflow = Legion(
+    workflow = Astra(
         tasks=[
             Task(
                 name="research",

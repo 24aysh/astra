@@ -7,7 +7,7 @@ from typing import Any
 import openai
 from pydantic import ValidationError
 
-from legion.exceptions import (
+from astra.exceptions import (
     AuthenticationError,
     BadRequestError,
     ConfigurationError,
@@ -58,9 +58,9 @@ def validate_options(options: dict[str, Any]) -> dict[str, Any]:
     if not isinstance(model, str) or not model.strip():
         raise ConfigurationError("A nonblank model name is required.")
     if UNSUPPORTED.intersection(merged):
-        raise ConfigurationError("This request capability is unsupported in Legion v1.0.")
+        raise ConfigurationError("This request capability is unsupported in Astra v1.0.")
     if "stream" in merged and merged["stream"] is not False:
-        raise ConfigurationError("Streaming is unsupported in Legion v1.0.")
+        raise ConfigurationError("Streaming is unsupported in Astra v1.0.")
     if "store" in merged and merged["store"] is not False:
         raise ConfigurationError("Stored responses are unsupported.")
     body = merged.get("extra_body")
@@ -83,7 +83,7 @@ def validate_options(options: dict[str, Any]) -> dict[str, Any]:
         }
     )
     if isinstance(body, Mapping) and protected.intersection(body):
-        raise ConfigurationError("Extra body fields cannot override Legion request controls.")
+        raise ConfigurationError("Extra body fields cannot override Astra request controls.")
     if "max_tokens" in merged:
         if "max_output_tokens" in merged:
             raise ConfigurationError("Specify only one output token limit name.")

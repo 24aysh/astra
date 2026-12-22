@@ -471,7 +471,7 @@ wheels = [
 ]
 
 [[package]]
-name = "legion-sdk"
+name = "astra-agents"
 version = "9.1.0"
 source = { editable = "." }
 dependencies = [

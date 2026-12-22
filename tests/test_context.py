@@ -7,7 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentConfigurationError,
@@ -237,7 +237,7 @@ def test_D22_count_and_compaction_logs_exclude_sensitive_values(caplog):
         goal="Keep secrets",
         context=ContextPolicy(100, output_reserve=10),
     )
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         first = subject.run("private-input", conversation=Conversation())
         assert first.conversation is not None
         result = subject.run("private-followup", conversation=first.conversation)
@@ -275,7 +275,7 @@ async def test_D4_D7_D22_async_branches_and_cancellation(caplog):
     responses = AsyncResponses([reply("one"), reply("two")], counts=[5, 5])
     subject = agent(responses, ContextPolicy(100, output_reserve=10))
     initial = Conversation()
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         first, second = await asyncio.gather(
             subject.arun("secret-one", conversation=initial),
             subject.arun("secret-two", conversation=initial),

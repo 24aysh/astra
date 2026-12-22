@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentResult,

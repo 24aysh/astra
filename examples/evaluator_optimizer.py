@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from legion import LLM, Agent, EvaluatorOptimizer, Task
+from astra import LLM, Agent, EvaluatorOptimizer, Task
 
 
 class ScriptedClient:

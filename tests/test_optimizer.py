@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import pytest
 from conftest import legacy_request, response, responses_view
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     ContextBudgetExceededError,
@@ -374,7 +374,7 @@ def test_I18_logging_and_repr_are_content_free(caplog):
     writer = ScriptedClient(reply("private draft"))
     critic = ScriptedClient(reply('{"accepted":true,"feedback":"private feedback"}'))
     optimizer = make_optimizer(writer, critic, named=True)
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         result = optimizer.run("private request")
     assert any(record.getMessage() == "Optimization round completed" for record in caplog.records)
     assert any(record.getMessage() == "Optimization run finished" for record in caplog.records)
@@ -403,9 +403,9 @@ def test_I17_configured_tools_are_preserved():
 
 
 def test_I19_public_exports():
-    from legion import OptimizationPartialResult, OptimizationResult, OptimizationRound
+    from astra import OptimizationPartialResult, OptimizationResult, OptimizationRound
 
-    assert EvaluatorOptimizer.__module__ == "legion.optimizer"
-    assert OptimizationRound.__module__ == "legion.optimizer"
-    assert OptimizationResult.__module__ == "legion.optimizer"
-    assert OptimizationPartialResult.__module__ == "legion.optimizer"
+    assert EvaluatorOptimizer.__module__ == "astra.optimizer"
+    assert OptimizationRound.__module__ == "astra.optimizer"
+    assert OptimizationResult.__module__ == "astra.optimizer"
+    assert OptimizationPartialResult.__module__ == "astra.optimizer"

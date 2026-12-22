@@ -11,15 +11,15 @@ if TYPE_CHECKING:
     from .llm.models import LLMResponse
     from .memory import MemoryWrite
     from .optimizer import OptimizationPartialResult
-    from .orchestration import LegionResult
+    from .orchestration import AstraResult
     from .parallel import ParallelPartialResult
 
 
-class LegionError(Exception):
-    """Base class for Legion failures."""
+class AstraError(Exception):
+    """Base class for Astra failures."""
 
 
-class ConfigurationError(LegionError):
+class ConfigurationError(AstraError):
     """Invalid local configuration."""
 
 
@@ -27,11 +27,11 @@ class RetryConfigurationError(ConfigurationError):
     """Invalid LLM retry policy."""
 
 
-class InvalidMessageError(LegionError, ValueError):
+class InvalidMessageError(AstraError, ValueError):
     """Invalid text conversation."""
 
 
-class LLMError(LegionError):
+class LLMError(AstraError):
     """Provider request or response failure."""
 
 
@@ -71,19 +71,19 @@ class ContextLengthExceededError(BadRequestError):
     """Provider context window exceeded."""
 
 
-class InvalidMemoryError(LegionError, ValueError):
+class InvalidMemoryError(AstraError, ValueError):
     """Invalid memory operation input."""
 
 
-class MemoryStoreError(LegionError):
+class MemoryStoreError(AstraError):
     """The local memory database could not complete an operation."""
 
 
-class EmbeddingMismatchError(LegionError):
+class EmbeddingMismatchError(AstraError):
     """Stored and requested embedding spaces differ."""
 
 
-class AgentError(LegionError):
+class AgentError(AstraError):
     """An agent run did not produce a complete result."""
 
     response: LLMResponse | None
@@ -122,7 +122,7 @@ class MemoryTranscriptTooLongError(MemoryUpdateError):
     """The complete readable transcript cannot fit the bounded memory pass."""
 
 
-class ToolDefinitionError(LegionError):
+class ToolDefinitionError(AstraError):
     """Invalid tool declaration."""
 
 
@@ -192,7 +192,7 @@ class DelegationLimitError(AgentError):
         self.limit = limit
 
 
-class OrchestrationError(LegionError):
+class OrchestrationError(AstraError):
     """A sequential orchestration could not complete."""
 
 
@@ -300,9 +300,9 @@ class TaskExecutionError(OrchestrationError):
     """An assigned agent failed; completed tasks remain inspectable."""
 
     task_name: str
-    partial_result: LegionResult
+    partial_result: AstraResult
 
-    def __init__(self, task_name: str, partial_result: LegionResult) -> None:
+    def __init__(self, task_name: str, partial_result: AstraResult) -> None:
         super().__init__(f"Task '{task_name}' failed.")
         self.task_name = task_name
         self.partial_result = partial_result

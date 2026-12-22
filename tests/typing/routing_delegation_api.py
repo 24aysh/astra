@@ -2,7 +2,7 @@
 
 from collections.abc import Mapping
 
-from legion import Agent, AgentResult, DelegationRecord, Route, Router, RoutingResult
+from astra import Agent, AgentResult, DelegationRecord, Route, Router, RoutingResult
 
 
 def inspect_agent(agent: Agent, result: AgentResult) -> None:

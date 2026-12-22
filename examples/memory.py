@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from typing import Any
 
-from legion import LLM, Agent, Memory, MemoryPolicy, OpenAIEmbedder
+from astra import LLM, Agent, Memory, MemoryPolicy, OpenAIEmbedder
 
 
 def text_reply(text: str) -> SimpleNamespace:

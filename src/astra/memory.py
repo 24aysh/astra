@@ -40,7 +40,7 @@ if TYPE_CHECKING:
 SearchMode = Literal["cosine", "hybrid"]
 WriteStatus = Literal["added", "duplicate", "similar", "updated", "kept_both", "skipped"]
 Resolution = Literal["auto", "skip", "replace", "keep_both"]
-_LOG = logging.getLogger("legion")
+_LOG = logging.getLogger("astra")
 _TOKEN = re.compile(r"\w+", re.UNICODE)
 _P = ParamSpec("_P")
 _R = TypeVar("_R")
@@ -290,16 +290,16 @@ def _schema(path: Path, *, hybrid: bool = False) -> None:
                     "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
                 )
             }
-            if existing and "legion_meta" not in existing:
+            if existing and "astra_meta" not in existing:
                 raise MemoryStoreError("Unknown memory database schema.")
             db.execute(
-                "CREATE TABLE IF NOT EXISTS legion_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+                "CREATE TABLE IF NOT EXISTS astra_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
             )
-            row = db.execute("SELECT value FROM legion_meta WHERE key='version'").fetchone()
+            row = db.execute("SELECT value FROM astra_meta WHERE key='version'").fetchone()
             if row is None:
                 if existing:
                     raise MemoryStoreError("Unknown memory database schema.")
-                db.execute("INSERT INTO legion_meta VALUES ('version','1')")
+                db.execute("INSERT INTO astra_meta VALUES ('version','1')")
             elif row[0] != "1":
                 raise MemoryStoreError("Unsupported memory database schema.")
             db.execute(

@@ -6,7 +6,7 @@ import logging
 import pytest
 from conftest import FakeClient, response
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentConfigurationError,
@@ -172,7 +172,7 @@ def test_B16_secret_safe_diagnostics(caplog):
         goal="Explain clearly",
         persona=prompt,
     )
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         result = agent.run(user_input)
     assert len(caplog.records) == 1
     record = caplog.records[0]
@@ -187,20 +187,20 @@ def test_B16_secret_safe_diagnostics(caplog):
 
 
 def test_B17_B18_public_exports_and_demo_import():
-    import legion
+    import astra
 
     for name in (
         "LLM",
         "Message",
         "LLMResponse",
         "Usage",
-        "LegionError",
+        "AstraError",
         "Agent",
         "AgentResult",
         "AgentError",
         "AgentConfigurationError",
     ):
-        assert getattr(legion, name) is not None
+        assert getattr(astra, name) is not None
     spec = importlib.util.spec_from_file_location("agent_demo", "examples/agent.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)

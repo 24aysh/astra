@@ -10,7 +10,7 @@ from conftest import FakeAsyncClient, FakeClient, legacy_request, response, resp
 from pydantic import BaseModel
 from test_errors import sdk_error
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentConfigurationError,
@@ -337,7 +337,7 @@ def test_C22_C23_message_and_response_contract():
 
 def test_C24_safe_logging(caplog):
     client = ScriptedClient(tool_reply(("id", "add", '{"a":2,"b":3}')), final("private output"))
-    with caplog.at_level(logging.DEBUG, logger="legion"):
+    with caplog.at_level(logging.DEBUG, logger="astra"):
         result = agent(client).run("private question")
     rendered = repr(result) + caplog.text
     for secret in ("private question", "private output", '{"a":2,"b":3}', "id"):
@@ -430,7 +430,7 @@ async def test_C27_concurrent_runs_isolated():
 
 
 def test_C25_old_exports_and_new_models():
-    from legion import AgentResult, FinishReason, Message, Role, Usage
+    from astra import AgentResult, FinishReason, Message, Role, Usage
 
     assert AgentResult is not None and Message is not None and Usage is not None
     role: Role = "tool"

@@ -2,7 +2,7 @@
 
 import os
 
-from legion import LLM, Agent, tool
+from astra import LLM, Agent, tool
 
 
 @tool
@@ -13,7 +13,7 @@ def add(a: int, b: int) -> int:
 
 def main() -> None:
     agent = Agent(
-        llm=LLM(os.getenv("LEGION_MODEL", "gpt-6-luna"), max_tokens=128, timeout=30),
+        llm=LLM(os.getenv("ASTRA_MODEL", "gpt-6-luna"), max_tokens=128, timeout=30),
         role="Calculator",
         goal="Answer arithmetic questions",
         tools=[add],

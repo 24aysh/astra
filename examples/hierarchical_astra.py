@@ -1,9 +1,9 @@
-"""Run an offline manager, researcher and writer: uv run python examples/hierarchical_legion.py"""
+"""Run an offline manager, researcher and writer: uv run python examples/hierarchical_astra.py"""
 
 from copy import deepcopy
 from types import SimpleNamespace
 
-from legion import LLM, Agent, HierarchicalLegion, HierarchicalTask
+from astra import LLM, Agent, HierarchicalAstra, HierarchicalTask
 
 
 class Output(SimpleNamespace):
@@ -66,7 +66,7 @@ def main() -> None:
         "They help find items with similar meaning, such as related documents, "
         "but search quality depends on the embedding model.",
     )
-    team = HierarchicalLegion(
+    team = HierarchicalAstra(
         tasks=[
             HierarchicalTask(
                 name="research",

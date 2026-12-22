@@ -2,7 +2,7 @@
 
 from types import SimpleNamespace
 
-from legion import LLM, Agent, tool
+from astra import LLM, Agent, tool
 
 
 @tool

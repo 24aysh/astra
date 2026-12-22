@@ -4,7 +4,7 @@ import httpx
 import openai
 import pytest
 
-from legion import LLM, ConfigurationError, InvalidMessageError, LLMError
+from astra import LLM, ConfigurationError, InvalidMessageError, LLMError
 
 PAYLOAD = {
     "id": "resp-wire",

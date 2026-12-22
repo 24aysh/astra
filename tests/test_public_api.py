@@ -4,8 +4,8 @@ from importlib.resources import files
 import pytest
 from pydantic import ValidationError
 
-import legion
-from legion import InvalidMessageError, Message, Usage
+import astra
+from astra import InvalidMessageError, Message, Usage
 
 
 def test_A24_exports_and_marker():
@@ -16,7 +16,7 @@ def test_A24_exports_and_marker():
         "LLMResponse",
         "Role",
         "FinishReason",
-        "LegionError",
+        "AstraError",
         "ConfigurationError",
         "InvalidMessageError",
         "LLMError",
@@ -28,8 +28,8 @@ def test_A24_exports_and_marker():
         "ContextLengthExceededError",
     }
     for name in names:
-        assert getattr(legion, name) is not None
-    assert files("legion").joinpath("py.typed").is_file()
+        assert getattr(astra, name) is not None
+    assert files("astra").joinpath("py.typed").is_file()
     assert issubclass(InvalidMessageError, ValueError)
 
 

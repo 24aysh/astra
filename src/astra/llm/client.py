@@ -11,7 +11,7 @@ from typing import Any, cast
 
 import openai
 
-from legion.exceptions import (
+from astra.exceptions import (
     ConfigurationError,
     ContextLengthExceededError,
     LLMError,
@@ -19,8 +19,8 @@ from legion.exceptions import (
     RateLimitError,
     StreamInterruptedError,
 )
-from legion.reliability import RetryPolicy, _delay, _eligible, request_async, request_sync
-from legion.tools import Tool
+from astra.reliability import RetryPolicy, _delay, _eligible, request_async, request_sync
+from astra.tools import Tool
 
 from ..streaming import StreamEvent
 from ._openai import (
@@ -33,7 +33,7 @@ from ._openai import (
 )
 from .models import LLMResponse, Message
 
-logger = logging.getLogger("legion")
+logger = logging.getLogger("astra")
 
 
 class LLM:
@@ -55,7 +55,7 @@ class LLM:
         **extra_params: Any,
     ) -> None:
         if retry is not None and not isinstance(retry, RetryPolicy):
-            from legion.exceptions import RetryConfigurationError
+            from astra.exceptions import RetryConfigurationError
 
             raise RetryConfigurationError("Invalid retry policy.")
         options = dict(

@@ -1,6 +1,6 @@
 """B19: public agent API type-checks for ordinary sync and async callers."""
 
-from legion import LLM, Agent, AgentError, AgentResult, LLMResponse, Message, Usage
+from astra import LLM, Agent, AgentError, AgentResult, LLMResponse, Message, Usage
 
 
 def create_agent(llm: LLM) -> Agent:

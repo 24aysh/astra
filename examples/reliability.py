@@ -4,7 +4,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import TypedDict
 
-from legion import END, START, SQLiteCheckpointer, StateGraph, StateGraphExecutionError
+from astra import END, START, SQLiteCheckpointer, StateGraph, StateGraphExecutionError
 
 
 class State(TypedDict):

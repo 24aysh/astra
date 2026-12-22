@@ -1,15 +1,15 @@
-"""Live example: uv run --env-file .env python examples/parallel_legion_live.py."""
+"""Live example: uv run --env-file .env python examples/parallel_astra_live.py."""
 
 import os
 
-from legion import LLM, Agent, ParallelLegion, Task
+from astra import LLM, Agent, ParallelAstra, Task
 
 
 def main() -> None:
     if not os.getenv("OPENAI_API_KEY"):
         raise SystemExit("Set OPENAI_API_KEY in .env and use uv run --env-file .env.")
 
-    llm = LLM(os.getenv("LEGION_MODEL", "gpt-6-luna"), max_tokens=1200, timeout=90)
+    llm = LLM(os.getenv("ASTRA_MODEL", "gpt-6-luna"), max_tokens=1200, timeout=90)
     tasks = [
         Task(
             name="foundations",
@@ -47,7 +47,7 @@ def main() -> None:
         role="Technical explainer",
         goal="Combine independent findings into a clear explanation for beginners",
     )
-    team = ParallelLegion(tasks=tasks, merger=merger, max_concurrency=3)
+    team = ParallelAstra(tasks=tasks, merger=merger, max_concurrency=3)
     result = team.run("Explain vector databases to a software engineer new to AI.")
 
     for item in result.task_results:

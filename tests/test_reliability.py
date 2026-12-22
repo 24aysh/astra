@@ -16,7 +16,7 @@ import openai
 import pytest
 from conftest import FakeAsyncClient, FakeClient
 
-from legion import (
+from astra import (
     END,
     LLM,
     START,
@@ -81,7 +81,7 @@ class AsyncScripted(FakeAsyncClient):
 
 
 def test_R1_R2_R3_R4_R5_retry(monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     clock = [0.0]
     delays: list[float] = []
@@ -128,7 +128,7 @@ def test_R1_R2_R3_R4_R5_retry(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.mark.parametrize("status", [408, 409, 500, 502, 503, 504])
 def test_R3_transient_statuses(status: int, monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     monkeypatch.setattr(reliability.time, "sleep", lambda delay: None)
     request = httpx.Request("POST", "https://example.invalid")
@@ -146,7 +146,7 @@ def test_R3_transient_statuses(status: int, monkeypatch: pytest.MonkeyPatch) -> 
 
 
 def test_R1_R6_owned_client_budget(monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     options: list[dict[str, Any]] = []
     calls: list[dict[str, Any]] = []
@@ -186,7 +186,7 @@ def test_R1_R6_owned_client_budget(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 async def test_R3_async_retry_and_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     async def no_wait(_: float) -> None:
         return None
@@ -200,7 +200,7 @@ async def test_R3_async_retry_and_cancel(monkeypatch: pytest.MonkeyPatch) -> Non
 
 
 async def test_R6_async_retry_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     sleeping = asyncio.Event()
 
@@ -223,7 +223,7 @@ async def test_R6_async_retry_cancel(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_R5_invalid_header_and_R8_count(monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     waits: list[float] = []
     monkeypatch.setattr(reliability.time, "sleep", waits.append)
@@ -243,7 +243,7 @@ def test_R5_invalid_header_and_R8_count(monkeypatch: pytest.MonkeyPatch) -> None
 
 
 def test_R2_override_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
-    import legion.reliability as reliability
+    import astra.reliability as reliability
 
     monkeypatch.setattr(reliability.time, "sleep", lambda delay: None)
     client = Scripted([rate_error()])
@@ -251,7 +251,7 @@ def test_R2_override_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     result = llm.complete([{"role": "user", "content": "hi"}])
     assert result.content
     assert len(client.calls) == 2
-    from legion import ConfigurationError
+    from astra import ConfigurationError
 
     with pytest.raises(ConfigurationError):
         llm.complete([{"role": "user", "content": "hi"}], retry=RetryPolicy())
@@ -391,7 +391,7 @@ def test_P4_atomic_failed_write(tmp_path: Path) -> None:
         with sqlite3.connect(path) as connection:
             connection.execute(
                 "CREATE TRIGGER deny_checkpoint BEFORE UPDATE OF sequence "
-                "ON legion_checkpoints BEGIN SELECT RAISE(ABORT, 'private db text'); END"
+                "ON astra_checkpoints BEGIN SELECT RAISE(ABORT, 'private db text'); END"
             )
         return {"value": 2}
 
@@ -425,7 +425,7 @@ def test_P7_P9_invalid_records_and_state(tmp_path: Path) -> None:
     assert store.get("bad").state == {"value": 1}  # type: ignore[union-attr]
     with sqlite3.connect(path) as connection:
         connection.execute(
-            "UPDATE legion_checkpoints SET cursor=? WHERE execution_id='bad'",
+            "UPDATE astra_checkpoints SET cursor=? WHERE execution_id='bad'",
             (
                 json.dumps(
                     {

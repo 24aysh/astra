@@ -11,8 +11,8 @@ from typing import Any, TypedDict
 import pytest
 from typing_extensions import NotRequired
 
-import legion
-from legion import (
+import astra
+from astra import (
     END,
     START,
     CompiledStateGraph,
@@ -85,9 +85,9 @@ def test_S1_parity_and_join() -> None:
 
 def test_S2_exports_and_removed_names() -> None:
     for name in ("StateGraph", "CompiledStateGraph", "START", "END", "StateGraphConflictError"):
-        assert getattr(legion, name)
+        assert getattr(astra, name)
     for name in ("Workflow", "WorkflowNode", "WorkflowEdge", "Runner", "RunResult"):
-        assert not hasattr(legion, name)
+        assert not hasattr(astra, name)
 
 
 def test_S3_snapshot_and_builder_chaining() -> None:
@@ -390,7 +390,7 @@ def test_S17_agent_inside_function_node() -> None:
         ],
     )
     client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: raw))
-    agent = legion.Agent(llm=legion.LLM("fake", client=client), role="Explainer", goal="Explain")
+    agent = astra.Agent(llm=astra.LLM("fake", client=client), role="Explainer", goal="Explain")
 
     def explain(state: OptionalState) -> dict[str, str]:
         return {"result": agent.run(str(state["number"])).output}
@@ -411,11 +411,11 @@ def test_S18_mermaid_does_not_execute(capsys: Any) -> None:
     expected = "\n".join(
         (
             "flowchart TD",
-            '    legion_start(["START"])',
+            '    astra_start(["START"])',
             '    n0["one"]',
-            '    legion_end(["END"])',
-            "    legion_start --> n0",
-            "    n0 --> legion_end",
+            '    astra_end(["END"])',
+            "    astra_start --> n0",
+            "    n0 --> astra_end",
         )
     )
     assert graph.graph() == expected
@@ -426,7 +426,7 @@ def test_S18_mermaid_does_not_execute(capsys: Any) -> None:
 def test_S19_no_values_in_repr_or_logs(caplog: Any) -> None:
     marker = "private-state-value"
     graph = graph_one(lambda s: {"result": marker})
-    with caplog.at_level("DEBUG", logger="legion"):
+    with caplog.at_level("DEBUG", logger="astra"):
         assert graph.invoke({"number": 1})["result"] == marker
     assert marker not in repr(graph)
     assert marker not in caplog.text

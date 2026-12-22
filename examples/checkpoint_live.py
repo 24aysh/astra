@@ -14,7 +14,7 @@ from typing import TypedDict
 
 from typing_extensions import NotRequired
 
-from legion import END, LLM, START, Agent, SQLiteCheckpointer, StateGraph, StateGraphExecutionError
+from astra import END, LLM, START, Agent, SQLiteCheckpointer, StateGraph, StateGraphExecutionError
 
 
 class ReportState(TypedDict):
@@ -27,7 +27,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("start", "resume"))
     parser.add_argument("--topic", default="vector databases")
-    parser.add_argument("--db", type=Path, default=Path(".legion-checkpoint-live.db"))
+    parser.add_argument("--db", type=Path, default=Path(".astra-checkpoint-live.db"))
     parser.add_argument("--execution-id", default="report-demo")
     args = parser.parse_args()
 

@@ -8,7 +8,7 @@ import pytest
 from conftest import FakeAsyncClient, FakeClient, legacy_request, response, responses_view
 from test_errors import sdk_error
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentError,

@@ -289,7 +289,7 @@ class Agent:
     def _log_delegation(
         call_id: str, ordinal: int, duration: float, result: AgentResult | None
     ) -> None:
-        logging.getLogger("legion").debug(
+        logging.getLogger("astra").debug(
             "Delegation finished",
             extra={
                 "tool_call_id": call_id,
@@ -305,7 +305,7 @@ class Agent:
     ) -> None:
         if not self._delegation:
             return
-        logging.getLogger("legion").debug(
+        logging.getLogger("astra").debug(
             "Delegating agent run finished",
             extra={
                 "model": self._llm._safe_model(),
@@ -357,7 +357,7 @@ class Agent:
 
     def _compaction_event(self, before: int, after: int, old: int, new: int) -> CompactionEvent:
         event = CompactionEvent(before, after, old, new)
-        logging.getLogger("legion").debug(
+        logging.getLogger("astra").debug(
             "Conversation compacted",
             extra={
                 "model": self._llm._safe_model(),
@@ -630,7 +630,7 @@ class Agent:
                         result.memory_update.embedding_usage
                     )
                 if self._memory is not None:
-                    logging.getLogger("legion").debug(
+                    logging.getLogger("astra").debug(
                         "Agent memory finished",
                         extra={
                             "recalled_count": len(result.recalled),
@@ -809,7 +809,7 @@ class Agent:
                         result.memory_update.embedding_usage
                     )
                 if self._memory is not None:
-                    logging.getLogger("legion").debug(
+                    logging.getLogger("astra").debug(
                         "Agent memory finished",
                         extra={
                             "recalled_count": len(result.recalled),

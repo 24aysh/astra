@@ -18,7 +18,7 @@ import sqlite3
 from pathlib import Path
 from typing import TypedDict
 
-from legion import (
+from astra import (
     END,
     LLM,
     START,
@@ -45,7 +45,7 @@ def show_database(path: Path, execution_id: str) -> None:
         raise SystemExit(f"No checkpoint database at {path}")
     with sqlite3.connect(path) as connection:
         row = connection.execute(
-            "SELECT sequence, status, state, cursor FROM legion_checkpoints WHERE execution_id = ?",
+            "SELECT sequence, status, state, cursor FROM astra_checkpoints WHERE execution_id = ?",
             (execution_id,),
         ).fetchone()
     if row is None:
@@ -65,7 +65,7 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("action", choices=("start", "inspect", "resume"))
     parser.add_argument("--number", type=int, default=2)
-    parser.add_argument("--db", type=Path, default=Path(".legion-sqlite-checkpoint-live.db"))
+    parser.add_argument("--db", type=Path, default=Path(".astra-sqlite-checkpoint-live.db"))
     parser.add_argument("--execution-id", default="parity-demo")
     args = parser.parse_args()
 
@@ -77,7 +77,7 @@ def main() -> None:
 
     store = SQLiteCheckpointer(args.db)
     calculator = Agent(
-        llm=LLM(os.getenv("LEGION_MODEL", "gpt-6-luna"), max_tokens=128),
+        llm=LLM(os.getenv("ASTRA_MODEL", "gpt-6-luna"), max_tokens=128),
         role="Calculator",
         goal="Use the add tool to update numbers and give the requested greeting",
         tools=[add],

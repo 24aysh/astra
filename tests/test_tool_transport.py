@@ -6,7 +6,7 @@ import httpx
 import openai
 import pytest
 
-from legion import LLM, Agent, ConfigurationError, InvalidMessageError, Message, ToolCall, tool
+from astra import LLM, Agent, ConfigurationError, InvalidMessageError, Message, ToolCall, tool
 
 
 @tool

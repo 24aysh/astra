@@ -1,6 +1,6 @@
 """C28: typed callers can use public tool and loop contracts."""
 
-from legion import (
+from astra import (
     LLM,
     Agent,
     AgentResult,

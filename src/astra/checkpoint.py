@@ -73,7 +73,7 @@ class SQLiteCheckpointer:
         try:
             with connection:
                 connection.execute(
-                    "CREATE TABLE IF NOT EXISTS legion_checkpoints "
+                    "CREATE TABLE IF NOT EXISTS astra_checkpoints "
                     "(execution_id TEXT PRIMARY KEY, version TEXT NOT NULL, "
                     "fingerprint TEXT NOT NULL, "
                     "sequence INTEGER NOT NULL, status TEXT NOT NULL, state TEXT NOT NULL, "
@@ -114,7 +114,7 @@ class SQLiteCheckpointer:
     def _read(self, connection: sqlite3.Connection, execution_id: str) -> _Stored | None:
         row = connection.execute(
             "SELECT execution_id,version,fingerprint,sequence,status,state,cursor,epoch "
-            "FROM legion_checkpoints WHERE execution_id=?",
+            "FROM astra_checkpoints WHERE execution_id=?",
             (execution_id,),
         ).fetchone()
         return self._decode(row) if row is not None else None
@@ -153,7 +153,7 @@ class SQLiteCheckpointer:
         try:
             with self._connect() as connection:
                 connection.execute(
-                    "INSERT INTO legion_checkpoints VALUES (?,?,?,?,?,?,?,?)",
+                    "INSERT INTO astra_checkpoints VALUES (?,?,?,?,?,?,?,?)",
                     (
                         execution_id,
                         version,
@@ -180,7 +180,7 @@ class SQLiteCheckpointer:
         try:
             with self._connect() as connection:
                 changed = connection.execute(
-                    "UPDATE legion_checkpoints SET status='running',epoch=epoch+1 "
+                    "UPDATE astra_checkpoints SET status='running',epoch=epoch+1 "
                     "WHERE execution_id=? AND status='interrupted' AND epoch=?",
                     (execution_id, stored.epoch),
                 ).rowcount
@@ -209,7 +209,7 @@ class SQLiteCheckpointer:
         try:
             with self._connect() as connection:
                 changed = connection.execute(
-                    "UPDATE legion_checkpoints SET sequence=?,state=?,cursor=?,status=? "
+                    "UPDATE astra_checkpoints SET sequence=?,state=?,cursor=?,status=? "
                     "WHERE execution_id=? AND epoch=? AND status='running' AND sequence=?",
                     (
                         sequence,
@@ -230,7 +230,7 @@ class SQLiteCheckpointer:
         try:
             with self._connect() as connection:
                 connection.execute(
-                    "UPDATE legion_checkpoints SET status='interrupted' "
+                    "UPDATE astra_checkpoints SET status='interrupted' "
                     "WHERE execution_id=? AND epoch=? AND status='running'",
                     (execution_id, epoch),
                 )
@@ -246,7 +246,7 @@ class SQLiteCheckpointer:
             try:
                 with self._connect() as connection:
                     changed = connection.execute(
-                        "UPDATE legion_checkpoints SET status='interrupted',epoch=epoch+1 "
+                        "UPDATE astra_checkpoints SET status='interrupted',epoch=epoch+1 "
                         "WHERE execution_id=? AND status='running' AND epoch=?",
                         (execution_id, stored.epoch),
                     ).rowcount
@@ -265,7 +265,7 @@ class SQLiteCheckpointer:
         try:
             with self._connect() as connection:
                 changed = connection.execute(
-                    "DELETE FROM legion_checkpoints WHERE execution_id=? AND status!='running'",
+                    "DELETE FROM astra_checkpoints WHERE execution_id=? AND status!='running'",
                     (execution_id,),
                 ).rowcount
             if changed != 1:

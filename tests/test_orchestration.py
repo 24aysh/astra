@@ -7,11 +7,11 @@ from types import SimpleNamespace
 import pytest
 from conftest import FakeAsyncClient, FakeClient, response
 
-from legion import (
+from astra import (
     LLM,
     Agent,
+    Astra,
     ContextBudgetExceededError,
-    Legion,
     OrchestrationConfigurationError,
     OrchestrationInputError,
     Task,
@@ -53,15 +53,15 @@ def test_E2_E3_E4_configuration_and_names():
     client = FakeClient()
     first = task(client)
     second = Task(description="x", expected_output="y", agent=first.agent)
-    value = Legion(tasks=[first, second])
+    value = Astra(tasks=[first, second])
     assert value.tasks == (first, second)
     assert value.agents == (first.agent,)
     assert [r.task_name for r in value.run("hi").task_results] == ["task_1", "task_2"]
     for tasks in ([], [first, first], [first, object()]):
         with pytest.raises(OrchestrationConfigurationError):
-            Legion(tasks=tasks)
+            Astra(tasks=tasks)
     with pytest.raises(OrchestrationConfigurationError):
-        Legion(tasks=[first, task(client, "task_3"), second])
+        Astra(tasks=[first, task(client, "task_3"), second])
     with pytest.raises((AttributeError, TypeError)):
         value.tasks = ()
 
@@ -78,12 +78,12 @@ def test_E5_E6_E7_E8_E9_E10_exact_handoff_and_result():
         for text in ("{topic}\nJSON: {}", "", "final")
     ]
     tasks = [task(client, name) for client, name in zip(clients, ("research", "writer", "editor"))]
-    legion = Legion(tasks=tasks)
+    astra = Astra(tasks=tasks)
     for bad in ("", " \t", 5):
         with pytest.raises(OrchestrationInputError):
-            legion.run(bad)
+            astra.run(bad)
     assert all(not client.calls for client in clients)
-    result = legion.run("Explain {topic}")
+    result = astra.run("Explain {topic}")
     first = "Original request:\nExplain {topic}\n\nTask:\nDo work.\n\nExpected output:\nOne line."
     assert result.task_results[0].input == first
     assert (
@@ -110,14 +110,14 @@ def test_E5_E6_E7_E8_E9_E10_exact_handoff_and_result():
 def test_E11_E13_reused_agent_and_independent_runs():
     client = FakeClient()
     worker = agent(client)
-    legion = Legion(
+    astra = Astra(
         tasks=[
             Task(description="one", expected_output="text", agent=worker),
             Task(description="two", expected_output="text", agent=worker),
         ]
     )
-    legion.run("first")
-    legion.run("second")
+    astra.run("first")
+    astra.run("second")
     assert len(client.calls) == 4
     assert all(len(call["messages"]) == 2 for call in client.calls)
     assert "first" not in client.calls[2]["messages"][1]["content"]
@@ -135,14 +135,14 @@ async def test_E12_E13_async_order_and_concurrent_independence():
             return await super().create(**kwargs)
 
     first, second = GatedClient(), FakeAsyncClient()
-    legion = Legion(tasks=[task(first), task(second)])
-    running = asyncio.create_task(legion.arun("one"))
+    astra = Astra(tasks=[task(first), task(second)])
+    running = asyncio.create_task(astra.arun("one"))
     await asyncio.wait_for(started.wait(), 5)
     assert second.calls == []
     release.set()
     result = await asyncio.wait_for(running, 5)
     assert len(result.task_results) == 2
-    two = await legion.arun("two")
+    two = await astra.arun("two")
     assert "two" in two.task_results[0].input
     assert "one" not in two.task_results[0].input
 
@@ -160,9 +160,9 @@ def test_E14_E15_failure_partial_and_safe_error():
         agent=FailureAgent(llm=LLM("m", client=FakeClient()), role="r", goal="g"),
         name="failed",
     )
-    legion = Legion(tasks=[task(first), failed, task(last)])
+    astra = Astra(tasks=[task(first), failed, task(last)])
     with pytest.raises(TaskExecutionError) as caught:
-        legion.run("private")
+        astra.run("private")
     error = caught.value
     assert error.task_name == "failed"
     assert error.partial_result.output == "hello"
@@ -172,7 +172,7 @@ def test_E14_E15_failure_partial_and_safe_error():
     assert "secret-input" not in str(error)
     assert last.calls == []
     with pytest.raises(TaskExecutionError) as first_error:
-        Legion(tasks=[failed]).run("private")
+        Astra(tasks=[failed]).run("private")
     assert first_error.value.partial_result.task_results == []
     assert first_error.value.partial_result.usage.total_tokens == 0
 
@@ -184,7 +184,7 @@ def test_E16_keyboard_interrupt_unwrapped():
 
     worker = InterruptAgent(llm=LLM("m", client=FakeClient()), role="r", goal="g")
     with pytest.raises(KeyboardInterrupt):
-        Legion(tasks=[Task(description="x", expected_output="y", agent=worker)]).run("hello")
+        Astra(tasks=[Task(description="x", expected_output="y", agent=worker)]).run("hello")
 
 
 @pytest.mark.asyncio
@@ -198,13 +198,13 @@ async def test_E16_async_cancellation_stops_later_tasks():
 
     waiting = WaitingAgent(llm=LLM("m", async_client=FakeAsyncClient()), role="r", goal="g")
     later = FakeAsyncClient()
-    legion = Legion(
+    astra = Astra(
         tasks=[
             Task(description="wait", expected_output="text", agent=waiting),
             task(later),
         ]
     )
-    running = asyncio.create_task(legion.arun("hello"))
+    running = asyncio.create_task(astra.arun("hello"))
     await asyncio.wait_for(started.wait(), 5)
     running.cancel()
     with pytest.raises(asyncio.CancelledError):
@@ -226,21 +226,21 @@ def test_E17_large_handoff_preserved_in_budget_failure():
             raise ContextBudgetExceededError(10000, 100)
 
     downstream = BudgetAgent(llm=LLM("m", client=FakeClient()), role="r", goal="g")
-    legion = Legion(
+    astra = Astra(
         tasks=[
             task(first),
             Task(description="summarize", expected_output="text", agent=downstream),
         ]
     )
     with pytest.raises(TaskExecutionError) as caught:
-        legion.run("start")
+        astra.run("start")
     assert isinstance(caught.value.__cause__, ContextBudgetExceededError)
     assert caught.value.partial_result.task_results[0].output == big
 
 
 def test_E18_repr_and_logging_hide_content(caplog):
     client = FakeClient()
-    legion = Legion(
+    astra = Astra(
         tasks=[
             Task(
                 description="secret-description",
@@ -249,9 +249,9 @@ def test_E18_repr_and_logging_hide_content(caplog):
             )
         ]
     )
-    with caplog.at_level(logging.DEBUG, logger="legion"):
-        result = legion.run("secret-input")
-    rendered = repr(legion) + repr(legion.tasks[0]) + repr(result) + repr(result.task_results[0])
+    with caplog.at_level(logging.DEBUG, logger="astra"):
+        result = astra.run("secret-input")
+    rendered = repr(astra) + repr(astra.tasks[0]) + repr(result) + repr(result.task_results[0])
     rendered += "\n".join(record.getMessage() for record in caplog.records)
     for secret in ("secret-description", "secret-expected", "secret-input", "hello"):
         assert secret not in rendered

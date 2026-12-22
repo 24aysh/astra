@@ -1,12 +1,12 @@
-"""Run with: uv run --env-file .env python examples/sequential_legion_live.py"""
+"""Run with: uv run --env-file .env python examples/sequential_astra_live.py"""
 
 import os
 
-from legion import LLM, Agent, Legion, Task
+from astra import LLM, Agent, Astra, Task
 
 
 def main() -> None:
-    model = os.getenv("LEGION_MODEL", "gpt-6-luna")
+    model = os.getenv("ASTRA_MODEL", "gpt-6-luna")
     llm = LLM(model, max_tokens=1200, timeout=60)
 
     researcher = Agent(
@@ -22,7 +22,7 @@ def main() -> None:
         persona="Use concrete examples and define jargon briefly.",
     )
 
-    legion = Legion(
+    astra = Astra(
         tasks=[
             Task(
                 name="research",
@@ -49,7 +49,7 @@ def main() -> None:
         ]
     )
 
-    result = legion.run("Explain vector databases.")
+    result = astra.run("Explain vector databases.")
     for task_result in result.task_results:
         print(f"\n{task_result.task_name.upper()}\n{task_result.output}")
     print(f"\nFinal explanation:\n{result.output}")

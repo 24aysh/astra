@@ -6,14 +6,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
-import legion
+import astra
 
 
 def main() -> None:
-    assert version("legion-sdk") == "9.1.0"
+    assert version("astra-agents") == "9.1.0"
     repository = Path(__file__).resolve().parents[1]
-    package = Path(legion.__file__).resolve()
-    assert repository not in package.parents, "Imported Legion from the source checkout."
+    package = Path(astra.__file__).resolve()
+    assert repository not in package.parents, "Imported Astra from the source checkout."
     for name in (
         "Agent",
         "AgentResult",
@@ -37,7 +37,7 @@ def main() -> None:
         "LLMResponse",
         "Role",
         "FinishReason",
-        "LegionError",
+        "AstraError",
         "ConfigurationError",
         "InvalidMessageError",
         "LLMError",
@@ -53,15 +53,15 @@ def main() -> None:
         "CompactionResult",
         "ContextBudgetExceededError",
         "Task",
-        "Legion",
+        "Astra",
         "TaskResult",
-        "LegionResult",
+        "AstraResult",
         "OrchestrationError",
         "OrchestrationConfigurationError",
         "OrchestrationInputError",
         "TaskExecutionError",
         "HierarchicalTask",
-        "HierarchicalLegion",
+        "HierarchicalAstra",
         "DelegationAttempt",
         "HierarchicalTaskResult",
         "HierarchicalResult",
@@ -69,7 +69,7 @@ def main() -> None:
         "HierarchyConfigurationError",
         "HierarchyLimitError",
         "HierarchyTaskError",
-        "ParallelLegion",
+        "ParallelAstra",
         "ParallelResult",
         "ParallelPartialResult",
         "ParallelConfigurationError",
@@ -124,8 +124,8 @@ def main() -> None:
         "CheckpointBusyError",
         "CheckpointVersionError",
     ):
-        assert getattr(legion, name) is not None
-    assert files("legion").joinpath("py.typed").is_file()
+        assert getattr(astra, name) is not None
+    assert files("astra").joinpath("py.typed").is_file()
     raw = SimpleNamespace(
         id="wheel",
         model="wheel",
@@ -140,9 +140,7 @@ def main() -> None:
         ],
     )
     client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: raw))
-    result = legion.LLM("wheel", client=client).complete(
-        [legion.Message(role="user", content="hi")]
-    )
+    result = astra.LLM("wheel", client=client).complete([astra.Message(role="user", content="hi")])
     assert result.content == "hello" and result.raw is raw
     assert "raw" not in result.model_dump()
 
@@ -157,20 +155,20 @@ def main() -> None:
 
     streaming_client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: Stream()))
     stream_events = list(
-        legion.LLM("wheel", client=streaming_client).stream(
-            [legion.Message(role="user", content="hi")]
+        astra.LLM("wheel", client=streaming_client).stream(
+            [astra.Message(role="user", content="hi")]
         )
     )
     assert [event.type for event in stream_events] == ["text_delta", "text_delta", "completed"]
     assert stream_events[-1].response is not None
     assert stream_events[-1].response.content == "hello"
-    agent = legion.Agent(llm=legion.LLM("wheel", client=client), role="Analyst", goal="Help")
+    agent = astra.Agent(llm=astra.LLM("wheel", client=client), role="Analyst", goal="Help")
     agent_result = agent.run("hi")
-    assert isinstance(agent_result, legion.AgentResult)
+    assert isinstance(agent_result, astra.AgentResult)
     assert agent_result.output == "hello"
     assert agent_result.messages[0].role == "system"
-    assert agent_result.messages[1] == legion.Message(role="user", content="hi")
-    route_agent = legion.Agent(llm=legion.LLM("wheel", client=client), role="Route", goal="Help")
+    assert agent_result.messages[1] == astra.Message(role="user", content="hi")
+    route_agent = astra.Agent(llm=astra.LLM("wheel", client=client), role="Route", goal="Help")
     route_client = SimpleNamespace(
         responses=SimpleNamespace(
             create=lambda **kwargs: SimpleNamespace(
@@ -188,13 +186,13 @@ def main() -> None:
             )
         )
     )
-    routed = legion.Router(
-        router=legion.Agent(
-            llm=legion.LLM("wheel", client=route_client), role="Router", goal="Choose"
+    routed = astra.Router(
+        router=astra.Agent(
+            llm=astra.LLM("wheel", client=route_client), role="Router", goal="Choose"
         ),
         routes={
-            "first": legion.Route(agent=route_agent, description="First route"),
-            "second": legion.Route(agent=agent, description="Second route"),
+            "first": astra.Route(agent=route_agent, description="First route"),
+            "second": astra.Route(agent=agent, description="Second route"),
         },
     ).run("hi")
     assert routed.route_name == "first" and routed.output == "hello"
@@ -221,8 +219,8 @@ def main() -> None:
     delegate_client = SimpleNamespace(
         responses=SimpleNamespace(create=lambda **kwargs: next(delegated_responses))
     )
-    delegator = legion.Agent(
-        llm=legion.LLM("wheel", client=delegate_client),
+    delegator = astra.Agent(
+        llm=astra.LLM("wheel", client=delegate_client),
         role="Parent",
         goal="Help",
         delegation=True,
@@ -230,11 +228,11 @@ def main() -> None:
     assert delegator.max_workers == 2
     delegated = delegator.run("hi")
     assert delegated.output == "hello" and len(delegated.delegations) == 1
-    continued = agent.run("again", conversation=legion.Conversation())
+    continued = agent.run("again", conversation=astra.Conversation())
     assert continued.conversation is not None
     assert continued.conversation.items[0]["content"] == "again"
 
-    @legion.tool
+    @astra.tool
     def add(a: int, b: int) -> int:
         """Add integers."""
         return a + b
@@ -254,13 +252,13 @@ def main() -> None:
     )
     replies = iter((first, raw))
     scripted = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: next(replies)))
-    tool_result = legion.Agent(
-        llm=legion.LLM("wheel", client=scripted), role="Calculator", goal="Add", tools=[add]
+    tool_result = astra.Agent(
+        llm=astra.LLM("wheel", client=scripted), role="Calculator", goal="Add", tools=[add]
     ).run("2+3")
     assert tool_result.output == "hello" and tool_result.iterations == 2
     assert tool_result.steps[0].tool_executions[0].output == "5"
-    workflow = legion.Legion(
-        tasks=[legion.Task(description="Answer", expected_output="Text", agent=agent)]
+    workflow = astra.Astra(
+        tasks=[astra.Task(description="Answer", expected_output="Text", agent=agent)]
     )
     assert workflow.run("hi").output == "hello"
     from typing import TypedDict
@@ -268,25 +266,25 @@ def main() -> None:
     class GraphState(TypedDict):
         value: int
 
-    builder = legion.StateGraph(GraphState)
+    builder = astra.StateGraph(GraphState)
     builder.add_node("answer", lambda state: {"value": state["value"] + 1})
-    builder.add_edge(legion.START, "answer").add_edge("answer", legion.END)
+    builder.add_edge(astra.START, "answer").add_edge("answer", astra.END)
     graph = builder.compile()
     assert graph.invoke({"value": 1}) == {"value": 2}
-    assert graph.graph().endswith("n0 --> legion_end")
+    assert graph.graph().endswith("n0 --> astra_end")
     with TemporaryDirectory() as directory:
-        checkpointer = legion.SQLiteCheckpointer(Path(directory) / "checkpoint.db")
+        checkpointer = astra.SQLiteCheckpointer(Path(directory) / "checkpoint.db")
         checkpointed_graph = builder.compile(checkpointer=checkpointer, version="wheel-smoke-v1")
         assert checkpointed_graph.invoke({"value": 2}, execution_id="wheel-run") == {"value": 3}
         assert checkpointed_graph.resume("wheel-run") == {"value": 3}
-    parallel = legion.ParallelLegion(
+    parallel = astra.ParallelAstra(
         tasks=[
-            legion.Task(description="First", expected_output="Text", agent=agent),
-            legion.Task(
+            astra.Task(description="First", expected_output="Text", agent=agent),
+            astra.Task(
                 description="Second",
                 expected_output="Text",
-                agent=legion.Agent(
-                    llm=legion.LLM("wheel", client=client), role="Second", goal="Help"
+                agent=astra.Agent(
+                    llm=astra.LLM("wheel", client=client), role="Second", goal="Help"
                 ),
             ),
         ],
@@ -309,11 +307,9 @@ def main() -> None:
         ],
     )
     critic_client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: verdict))
-    critic = legion.Agent(
-        llm=legion.LLM("wheel", client=critic_client), role="Critic", goal="Review"
-    )
-    optimizer = legion.EvaluatorOptimizer(
-        task=legion.Task(description="Answer", expected_output="Text", agent=agent),
+    critic = astra.Agent(llm=astra.LLM("wheel", client=critic_client), role="Critic", goal="Review")
+    optimizer = astra.EvaluatorOptimizer(
+        task=astra.Task(description="Answer", expected_output="Text", agent=agent),
         critic=critic,
     )
     assert optimizer.run("hi").output == "hello"
@@ -329,21 +325,21 @@ def main() -> None:
                 )
             )
         )
-        memory = legion.Memory(
+        memory = astra.Memory(
             Path(directory) / "memory.db",
             namespace="wheel",
-            embedder=legion.OpenAIEmbedder(client=embedding),
+            embedder=astra.OpenAIEmbedder(client=embedding),
         )
         memory.add("Ada likes teal")
         assert memory.search("teal")[0].record.text == "Ada likes teal"
-        memory_agent = legion.Agent(
-            llm=legion.LLM("wheel", client=client),
+        memory_agent = astra.Agent(
+            llm=astra.LLM("wheel", client=client),
             role="Assistant",
             goal="Answer",
-            memory=legion.MemoryPolicy(memory, auto_update=False),
+            memory=astra.MemoryPolicy(memory, auto_update=False),
         )
         assert len(memory_agent.run("What does Ada like?").recalled) == 1
-    assert legion.HierarchicalTask(description="Answer", expected_output="Text").name is None
+    assert astra.HierarchicalTask(description="Answer", expected_output="Text").name is None
 
     def manager_response(text: str) -> SimpleNamespace:
         return SimpleNamespace(
@@ -371,11 +367,11 @@ def main() -> None:
     manager_client = SimpleNamespace(
         responses=SimpleNamespace(create=lambda **kwargs: next(decisions))
     )
-    manager = legion.Agent(
-        llm=legion.LLM("wheel", client=manager_client), role="Manager", goal="Coordinate"
+    manager = astra.Agent(
+        llm=astra.LLM("wheel", client=manager_client), role="Manager", goal="Coordinate"
     )
-    hierarchy = legion.HierarchicalLegion(
-        tasks=[legion.HierarchicalTask(description="Answer", expected_output="Text")],
+    hierarchy = astra.HierarchicalAstra(
+        tasks=[astra.HierarchicalTask(description="Answer", expected_output="Text")],
         manager=manager,
         workers={"worker": agent},
     )

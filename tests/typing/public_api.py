@@ -1,6 +1,6 @@
 """A24: type-check a caller without leaking provider types into application code."""
 
-from legion import LLM, FinishReason, LLMResponse, Message, Role, Usage
+from astra import LLM, FinishReason, LLMResponse, Message, Role, Usage
 
 
 def sync_example(llm: LLM) -> str:

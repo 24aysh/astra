@@ -3,7 +3,7 @@
 from time import perf_counter
 from types import SimpleNamespace
 
-from legion import LLM, Agent, ParallelLegion, Task
+from astra import LLM, Agent, ParallelAstra, Task
 
 
 class Client:
@@ -52,7 +52,7 @@ def main() -> None:
             agent=make_agent("Tradeoff researcher", "Recall, latency, and memory trade off."),
         ),
     ]
-    runner = ParallelLegion(
+    runner = ParallelAstra(
         tasks=tasks,
         merger=make_agent(
             "Writer",

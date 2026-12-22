@@ -3,7 +3,7 @@ import openai
 import pytest
 from conftest import FakeClient
 
-from legion import (
+from astra import (
     LLM,
     AuthenticationError,
     BadRequestError,

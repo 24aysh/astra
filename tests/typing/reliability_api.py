@@ -3,7 +3,7 @@
 from pathlib import Path
 from typing import TypedDict
 
-from legion import (
+from astra import (
     END,
     LLM,
     START,

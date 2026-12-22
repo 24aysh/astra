@@ -13,7 +13,7 @@ from typing import Literal, TypedDict
 from pydantic import BaseModel, ConfigDict, Field
 from typing_extensions import NotRequired
 
-from legion import END, LLM, START, Message, StateGraph, tool
+from astra import END, LLM, START, Message, StateGraph, tool
 
 
 class SentimentSchema(BaseModel):
@@ -44,7 +44,7 @@ class ReviewState(TypedDict):
 
 
 def structured_format(name: str, schema: type[BaseModel]) -> dict[str, object]:
-    """Responses API JSON Schema format, passed through Legion's LLM wrapper."""
+    """Responses API JSON Schema format, passed through Astra's LLM wrapper."""
     return {
         "format": {
             "type": "json_schema",

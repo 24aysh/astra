@@ -3,7 +3,7 @@ from copy import deepcopy
 import pytest
 from conftest import FakeClient
 
-from legion import LLM, ConfigurationError, InvalidMessageError, Message
+from astra import LLM, ConfigurationError, InvalidMessageError, Message
 
 MESSAGES = [{"role": "user", "content": "hi"}]
 

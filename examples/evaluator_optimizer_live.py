@@ -8,7 +8,7 @@ import sys
 from collections.abc import Sequence
 from difflib import unified_diff
 
-from legion import LLM, Agent, EvaluatorOptimizer, OptimizationLimitError, OptimizationRound, Task
+from astra import LLM, Agent, EvaluatorOptimizer, OptimizationLimitError, OptimizationRound, Task
 
 
 def show_rounds(rounds: Sequence[OptimizationRound]) -> None:
@@ -38,7 +38,7 @@ def main() -> None:
     if not os.getenv("OPENAI_API_KEY"):
         raise SystemExit("Set OPENAI_API_KEY in .env and use uv run --env-file .env.")
 
-    model = os.getenv("LEGION_MODEL", "gpt-6-luna")
+    model = os.getenv("ASTRA_MODEL", "gpt-6-luna")
     writer = Agent(
         llm=LLM(model, max_tokens=1200, timeout=90),
         role="General-purpose writer",

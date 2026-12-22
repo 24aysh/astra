@@ -3,7 +3,7 @@
 from copy import deepcopy
 from types import SimpleNamespace
 
-from legion import LLM, Agent, ContextPolicy, Conversation
+from astra import LLM, Agent, ContextPolicy, Conversation
 
 
 class Output(SimpleNamespace):

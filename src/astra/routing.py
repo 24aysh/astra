@@ -24,7 +24,7 @@ _INSTRUCTION = (
     "Choose exactly one route for the original request. Reply with only one JSON object with "
     'exactly one field: "route" (a route name from the list). Do not answer the request.'
 )
-_LOGGER = logging.getLogger("legion")
+_LOGGER = logging.getLogger("astra")
 
 
 def _usage(results: list[AgentResult]) -> Usage:
