@@ -1,6 +1,6 @@
 # Legion
 
-Legion v9.0 is a typed Python SDK for the OpenAI **Responses API**, bounded tool-using agents, caller-owned conversation context, persistent memory, routing, delegation, and sequential, hierarchical, parallel, evaluator–optimizer, or state-graph workflows. Python 3.10+; direct runtime dependencies are OpenAI and Pydantic v2. Import `legion`; the local distribution is `legion-sdk`. It has not been published to PyPI.
+Legion v9.1 is a typed Python SDK for the OpenAI **Responses API**, bounded tool-using agents, caller-owned conversation context, persistent memory, routing, delegation, and sequential, hierarchical, parallel, evaluator–optimizer, or state-graph workflows. Python 3.10+; direct runtime dependencies are OpenAI and Pydantic v2. Import `legion`; the local distribution is `legion-sdk`. It has not been published to PyPI.
 
 ## Install and run
 
@@ -470,3 +470,13 @@ All automated tests are offline. There is no real-key test, live-test flag or li
 6. Download wheel/source archives from a successful run's **Artifacts** section (14-day retention). PyPI publishing is not configured.
 
 References: [uv Actions integration](https://docs.astral.sh/uv/guides/integration/github/), [manual workflow runs](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow), and [repository rulesets](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-rulesets/creating-rulesets-for-a-repository).
+
+## Maintainer release checklist (9.1.0)
+
+1. Confirm the version, release notes, intended source commit, and a clean worktree.
+2. Run pull request CI and inspect its wheel and source distribution artifacts.
+3. Build locally with `uv build --wheel --sdist`; verify the installed wheel outside this checkout with `uv run python scripts/check_wheel.py`.
+4. Confirm the intended license file and metadata before claiming a license.
+5. Decide separately whether to publish. CI does not upload to PyPI or create a GitHub release.
+
+Report defects or request SDK changes through the [GitHub issue tracker](https://github.com/24aysh/legion/issues).

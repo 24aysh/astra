@@ -10,7 +10,10 @@ import legion
 
 
 def main() -> None:
-    assert version("legion-sdk") == "9.0.0"
+    assert version("legion-sdk") == "9.1.0"
+    repository = Path(__file__).resolve().parents[1]
+    package = Path(legion.__file__).resolve()
+    assert repository not in package.parents, "Imported Legion from the source checkout."
     for name in (
         "Agent",
         "AgentResult",
@@ -27,6 +30,8 @@ def main() -> None:
         "MaxIterationsError",
         "MaxToolCallsError",
         "LLM",
+        "StreamEvent",
+        "StreamInterruptedError",
         "Message",
         "Usage",
         "LLMResponse",
@@ -140,6 +145,25 @@ def main() -> None:
     )
     assert result.content == "hello" and result.raw is raw
     assert "raw" not in result.model_dump()
+
+    class Stream:
+        def __iter__(self):
+            yield SimpleNamespace(type="response.output_text.delta", delta="hel")
+            yield SimpleNamespace(type="response.output_text.delta", delta="lo")
+            yield SimpleNamespace(type="response.completed", response=raw)
+
+        def close(self) -> None:
+            pass
+
+    streaming_client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kwargs: Stream()))
+    stream_events = list(
+        legion.LLM("wheel", client=streaming_client).stream(
+            [legion.Message(role="user", content="hi")]
+        )
+    )
+    assert [event.type for event in stream_events] == ["text_delta", "text_delta", "completed"]
+    assert stream_events[-1].response is not None
+    assert stream_events[-1].response.content == "hello"
     agent = legion.Agent(llm=legion.LLM("wheel", client=client), role="Analyst", goal="Help")
     agent_result = agent.run("hi")
     assert isinstance(agent_result, legion.AgentResult)
@@ -250,6 +274,11 @@ def main() -> None:
     graph = builder.compile()
     assert graph.invoke({"value": 1}) == {"value": 2}
     assert graph.graph().endswith("n0 --> legion_end")
+    with TemporaryDirectory() as directory:
+        checkpointer = legion.SQLiteCheckpointer(Path(directory) / "checkpoint.db")
+        checkpointed_graph = builder.compile(checkpointer=checkpointer, version="wheel-smoke-v1")
+        assert checkpointed_graph.invoke({"value": 2}, execution_id="wheel-run") == {"value": 3}
+        assert checkpointed_graph.resume("wheel-run") == {"value": 3}
     parallel = legion.ParallelLegion(
         tasks=[
             legion.Task(description="First", expected_output="Text", agent=agent),
@@ -351,7 +380,10 @@ def main() -> None:
         workers={"worker": agent},
     )
     assert hierarchy.run("hi").output == "hello"
-    print("Installed wheel: exports, agents, orchestration, memory, routing and state graph passed")
+    print(
+        "Installed wheel: exports, streaming, agents, orchestration, memory, "
+        "routing, and checkpoints passed"
+    )
 
 
 if __name__ == "__main__":
