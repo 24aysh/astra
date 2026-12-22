@@ -10,7 +10,7 @@ import astra
 
 
 def main() -> None:
-    assert version("astra-agents") == "9.1.0"
+    assert version("astra-agents") == "9.2.0"
     repository = Path(__file__).resolve().parents[1]
     package = Path(astra.__file__).resolve()
     assert repository not in package.parents, "Imported Astra from the source checkout."
