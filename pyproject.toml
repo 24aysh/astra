@@ -8,7 +8,13 @@ version = "9.1.0"
 description = "A typed OpenAI Responses SDK for agents, tools, and multi-agent orchestration."
 readme = "README.md"
 requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
 dependencies = ["openai>=2.54.0,<3", "pydantic>=2.11.0,<3"]
+
+[project.urls]
+Homepage = "https://github.com/24aysh/legion"
+Issues = "https://github.com/24aysh/legion/issues"
 
 [dependency-groups]
 dev = ["build>=1.2", "httpx>=0.28", "mypy>=1.15", "pytest>=8.3", "pytest-asyncio>=0.25", "pytest-socket>=0.7", "ruff>=0.11"]
@@ -18,7 +24,7 @@ packages = ["src/astra"]
 
 [tool.hatch.build.targets.sdist]
 include = [
-    "/src", "/tests", "/examples", "/scripts", "/README.md",
+    "/src", "/tests", "/examples", "/scripts", "/README.md", "/LICENSE",
     "/pyproject.toml", "/uv.lock", "/.env.example", "/.gitignore",
     "/.github/workflows/ci.yml",
 ]
