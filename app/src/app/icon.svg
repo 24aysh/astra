@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <defs>
+    <linearGradient id="astra-mark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#9cc0ff"/>
+      <stop offset="1" stop-color="#1d5bff"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="4" width="10" height="24" rx="5" fill="url(#astra-mark)" opacity="0.55"/>
+  <rect x="11" y="4" width="10" height="24" rx="5" fill="url(#astra-mark)" opacity="0.8"/>
+  <rect x="19" y="4" width="10" height="24" rx="5" fill="url(#astra-mark)"/>
+</svg>

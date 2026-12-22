@@ -1,0 +1,140 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-schibsted);
+  --font-mono: var(--font-jetbrains);
+
+  --color-abyss: #020817;
+  --color-deep: #062a7a;
+  --color-astra: #1d5bff;
+  --color-sky: #9cc0ff;
+  --color-mist: #e8f0ff;
+  --color-ink: #0a1633;
+  --color-slate: #4a5878;
+}
+
+html {
+  background: #ffffff;
+  color: #0a1633;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans), system-ui, sans-serif;
+  font-feature-settings: "ss01";
+}
+
+/* The single vertical wash from the brief: night navy into electric blue into white. */
+.hero-wash {
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(2, 8, 23, 0.9) 0%, rgba(2, 8, 23, 0) 60%),
+    linear-gradient(
+      180deg,
+      #020817 0%,
+      #04143f 18%,
+      #0a3fc4 46%,
+      #1d5bff 58%,
+      #6f9cff 72%,
+      #d4e2ff 86%,
+      #ffffff 100%
+    );
+}
+
+:focus-visible {
+  outline: 2px solid #9cc0ff;
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.on-light :focus-visible {
+  outline-color: #1d5bff;
+}
+
+@keyframes caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.caret {
+  animation: caret 1s steps(1) infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .caret {
+    animation: none;
+  }
+}
+
+code,
+pre {
+  font-variant-ligatures: none;
+}
+
+/* A shorter run of the same wash for inner pages: night navy into blue, ending on white. */
+.docs-wash {
+  background:
+    radial-gradient(90% 80% at 50% 0%, rgba(2, 8, 23, 0.85) 0%, rgba(2, 8, 23, 0) 70%),
+    linear-gradient(180deg, #020817 0%, #062a7a 38%, #1d5bff 66%, #9cc0ff 86%, #ffffff 100%);
+}
+
+.doc-prose {
+  color: #4a5878;
+  font-size: 16.5px;
+  line-height: 1.7;
+}
+
+.doc-prose p {
+  margin: 0 0 1.1em;
+  max-width: 68ch;
+}
+
+.doc-prose strong {
+  color: #0a1633;
+  font-weight: 600;
+}
+
+.doc-prose a {
+  color: #1d5bff;
+  text-decoration: underline;
+  text-decoration-color: rgba(29, 91, 255, 0.35);
+  text-underline-offset: 3px;
+}
+
+.doc-prose a:hover {
+  text-decoration-color: currentColor;
+}
+
+.doc-prose :not(pre) > code {
+  font-family: var(--font-jetbrains), ui-monospace, monospace;
+  font-size: 0.86em;
+  color: #0a1633;
+  background: #eef3fd;
+  border-radius: 5px;
+  padding: 0.12em 0.38em;
+  overflow-wrap: break-word;
+}
+
+.doc-prose ul,
+.doc-prose ol {
+  margin: 0 0 1.1em;
+  padding-left: 1.25em;
+}
+
+.doc-prose ul {
+  list-style: disc;
+}
+
+.doc-prose li {
+  margin: 0.3em 0;
+}
+
+.doc-code pre {
+  margin: 0;
+  background: transparent !important;
+  width: max-content;
+  min-width: 100%;
+}
