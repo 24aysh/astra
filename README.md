@@ -312,10 +312,27 @@ The critic must reply with exactly `{"accepted": true|false, "feedback": "..."}`
 - Accept a nonempty sequence of text `Message` objects or dictionaries. Roles: `system`, `user`, `assistant`, `tool`; tool messages require a call ID and assistant tool calls carry structured IDs, names, and raw JSON arguments. Validation runs before requests. `LLM` calls do not retain history; callers pass it explicitly.
 - Constructor settings: required `model`; optional `temperature`, `max_tokens`, `top_p`, `stop`, `seed`, `timeout`, credentials, `base_url`, and client injection. Per-call settings win; overriding with `None` removes a setting. Top-level `None` is omitted.
 - `max_tokens` maps to `max_output_tokens`. You may use the canonical name instead; setting both is an error. `stop`, `seed`, `n`, and `max_completion_tokens` are rejected. Model-specific capabilities/ranges are checked by OpenAI.
-- SDK-supported extras such as `user=` pass through. Unsupported keywords fail clearly; passthrough is provider-specific. Function tools are supported per call; streaming, JSON mode, multimodal input and multiple choices are rejected. Transport settings cannot be overridden per call. `extra_body` extension fields cannot replace Legion's message/configuration controls or enable excluded capabilities.
-- `timeout` is an SDK transport timeout, not an end-to-end deadline. Omitted timeout uses the SDK default. Owned clients use `max_retries=0`; Legion adds no retries.
+- SDK-supported extras such as `user=` pass through. Unsupported keywords fail clearly; passthrough is provider-specific. Function tools are supported per call; streamed function calls, JSON mode, multimodal input and multiple choices are rejected. Use `stream()` / `astream()` for text streaming. Transport settings cannot be overridden per call. `extra_body` extension fields cannot replace Legion's message/configuration controls or enable excluded capabilities.
+- `timeout` is an SDK transport timeout, not an end-to-end deadline. Omitted timeout uses the SDK default. Owned clients use `max_retries=0`; Legion retries only when an explicit `RetryPolicy` is supplied.
 - Responses contain `content`, `finish_reason`, structured `tool_calls`, `usage`, reported `model`/`id`, and the identical SDK response in `raw`. Reasons: `stop`, `length`, `content_filter`, `tool_calls`, `other`. Null text becomes `""`; absent usage becomes zero counts. Zeros can mean unavailable usage. Refusal may yield empty text; inspect `raw` when needed. Malformed responses raise `LLMError`.
 - `raw` is excluded from repr and normal Pydantic serialization. `result.model_dump()` / `model_dump_json()` return normalized fields only.
+
+## Streaming
+
+`LLM.stream()` and `LLM.astream()` yield `StreamEvent(type="text_delta", delta=...)` as text arrives, followed by one `StreamEvent(type="completed", response=...)` with the normalized response and usage. `Agent.stream()` and `Agent.astream()` do the same with the agent's system prompt. Agent streams require an agent without tools, memory, or delegation. Deltas are provisional until the completed event; if the stream fails, is incomplete, or ends early, Legion raises an error and does not send a completed event. Provider rate-limit and context-length failures raise `RateLimitError` and `ContextLengthExceededError`; other interruptions raise `StreamInterruptedError`, whose `reason` holds the provider's status code (for example `"max_output_tokens"`: reasoning models spend output tokens before text, so a small `max_tokens` can end a stream before any text). Invalid arguments and agent configuration raise when `stream()` / `astream()` is called, before iteration. Once text has been yielded, Legion does not retry a failed stream because replay could duplicate text. Closing the iterator or cancelling its async consumer closes the provider stream.
+
+```python
+from legion import LLM, Message
+
+llm = LLM("gpt-6-luna")
+for event in llm.stream([Message(role="user", content="Say hello.")]):
+    if event.type == "text_delta":
+        print(event.delta, end="", flush=True)
+    else:
+        print("\nTokens:", event.response.usage.total_tokens)
+```
+
+Run `uv run --env-file .env python examples/streaming_live.py` for sync LLM, sync Agent, and async Agent streams. Streaming can reveal partial generated text before the full response is available; apply any application-specific review before displaying sensitive output.
 
 ## Clients and ownership
 
@@ -350,6 +367,7 @@ LLMError
   RateLimitError
   LLMTimeoutError
   LLMConnectionError
+  StreamInterruptedError
   BadRequestError (400/404/422)
     ContextLengthExceededError
 AgentError (incomplete agent response; exposes response)

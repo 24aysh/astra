@@ -6,7 +6,7 @@ import hashlib
 import json
 import logging
 import time
-from collections.abc import Sequence
+from collections.abc import AsyncIterator, Iterator, Sequence
 from copy import deepcopy
 from dataclasses import dataclass
 from enum import Enum
@@ -32,6 +32,7 @@ from .llm import LLM, LLMResponse, Message, ToolCall, Usage
 from .llm._openai import encode_messages
 from .memory import EmbeddingUsage, MemoryHit, MemoryPolicy, MemoryUpdateResult
 from .memory_runtime import arecall, aupdate_memory, recall, update_memory
+from .streaming import StreamEvent
 from .tools import Tool, tool
 
 
@@ -646,6 +647,7 @@ class Agent:
                     delegations, time.monotonic() - run_started, result.total_usage
                 )
                 return result
+
             if (
                 response.finish_reason != "tool_calls"
                 or not response.tool_calls
@@ -824,6 +826,7 @@ class Agent:
                     delegations, time.monotonic() - run_started, result.total_usage
                 )
                 return result
+
             if (
                 response.finish_reason != "tool_calls"
                 or not response.tool_calls
@@ -927,3 +930,20 @@ class Agent:
                 )
                 run_messages.append(Message(role="tool", tool_call_id=call.id, content=output))
                 executed += 1
+
+    def stream(self, input: str, **llm_overrides: Any) -> Iterator[StreamEvent]:
+        # Not a generator: configuration and input errors surface at call time.
+        self._check_streamable()
+        run_messages, _, _ = self._start(input, False, None, None)
+        return self._llm.stream(run_messages, **llm_overrides)
+
+    def astream(self, input: str, **llm_overrides: Any) -> AsyncIterator[StreamEvent]:
+        self._check_streamable()
+        run_messages, _, _ = self._start(input, True, None, None)
+        return self._llm.astream(run_messages, **llm_overrides)
+
+    def _check_streamable(self) -> None:
+        if self._tools or self._memory is not None or self._delegation:
+            raise AgentConfigurationError(
+                "Agent streaming requires an agent without tools, memory, or delegation."
+            )

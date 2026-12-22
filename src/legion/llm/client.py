@@ -1,23 +1,34 @@
 """Text completion facade with explicit per-call client ownership."""
 
+import asyncio
 import logging
 import os
 import time
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Iterator, Sequence
+from contextlib import aclosing
 from copy import deepcopy
 from typing import Any, cast
 
 import openai
 
-from legion.exceptions import ConfigurationError, LLMError
-from legion.reliability import RetryPolicy, request_async, request_sync
+from legion.exceptions import (
+    ConfigurationError,
+    ContextLengthExceededError,
+    LLMError,
+    LLMTimeoutError,
+    RateLimitError,
+    StreamInterruptedError,
+)
+from legion.reliability import RetryPolicy, _delay, _eligible, request_async, request_sync
 from legion.tools import Tool
 
+from ..streaming import StreamEvent
 from ._openai import (
     RESERVED,
     check_keywords,
     encode_messages,
     normalize,
+    translate_error,
     validate_options,
 )
 from .models import LLMResponse, Message
@@ -157,6 +168,252 @@ class LLM:
                 )
         self._log(result, len(messages), started)
         return result
+
+    def stream(
+        self,
+        messages: Sequence[Message | dict[str, Any]],
+        *,
+        tools: Sequence[Tool] | None = None,
+        **overrides: Any,
+    ) -> Iterator[StreamEvent]:
+        # Validate eagerly so configuration errors surface at call time, not first iteration.
+        request = self._stream_request(messages, tools, overrides)
+        return self._stream(request, len(messages))
+
+    def astream(
+        self,
+        messages: Sequence[Message | dict[str, Any]],
+        *,
+        tools: Sequence[Tool] | None = None,
+        **overrides: Any,
+    ) -> AsyncIterator[StreamEvent]:
+        request = self._stream_request(messages, tools, overrides)
+        return self._astream(request, len(messages))
+
+    def _stream_request(
+        self,
+        messages: Sequence[Message | dict[str, Any]],
+        tools: Sequence[Tool] | None,
+        overrides: dict[str, Any],
+    ) -> dict[str, Any]:
+        request = self._request(messages, overrides)
+        request.update(self._tool_request(tools))
+        request["stream"] = True
+        return request
+
+    def _stream(self, request: dict[str, Any], message_count: int) -> Iterator[StreamEvent]:
+        started = time.monotonic()
+        if self._client is not None:
+            yield from self._stream_with_retries(
+                self._client, request, message_count, started, owned=False
+            )
+            return
+        with openai.OpenAI(**self._client_options()) as client:
+            yield from self._stream_with_retries(
+                client, request, message_count, started, owned=True
+            )
+
+    async def _astream(
+        self, request: dict[str, Any], message_count: int
+    ) -> AsyncGenerator[StreamEvent, None]:
+        started = time.monotonic()
+        if self._async_client is not None:
+            async with aclosing(
+                self._astream_with_retries(
+                    self._async_client, request, message_count, started, owned=False
+                )
+            ) as events:
+                async for event in events:
+                    yield event
+            return
+        async with openai.AsyncOpenAI(**self._client_options()) as client:
+            async with aclosing(
+                self._astream_with_retries(client, request, message_count, started, owned=True)
+            ) as events:
+                async for event in events:
+                    yield event
+
+    def _stream_with_retries(
+        self,
+        client: Any,
+        request: dict[str, Any],
+        message_count: int,
+        started: float,
+        *,
+        owned: bool,
+    ) -> Iterator[StreamEvent]:
+        retry_started = time.monotonic()
+        attempts = self._retry.max_attempts if self._retry is not None else 1
+        for attempt in range(1, attempts + 1):
+            emitted = False
+            try:
+                stream = self._open_stream(
+                    client, self._stream_payload(request, retry_started, owned)
+                )
+                for event in self._consume_stream(stream, message_count, started):
+                    emitted = True
+                    yield event
+                return
+            except openai.APIError as error:
+                if emitted or not self._prepare_stream_retry(error, attempt, retry_started):
+                    raise translate_error(error) from error
+
+    async def _astream_with_retries(
+        self,
+        client: Any,
+        request: dict[str, Any],
+        message_count: int,
+        started: float,
+        *,
+        owned: bool,
+    ) -> AsyncGenerator[StreamEvent, None]:
+        retry_started = time.monotonic()
+        attempts = self._retry.max_attempts if self._retry is not None else 1
+        for attempt in range(1, attempts + 1):
+            emitted = False
+            try:
+                stream = await self._aopen_stream(
+                    client, self._stream_payload(request, retry_started, owned)
+                )
+                async with aclosing(
+                    self._aconsume_stream(stream, message_count, started)
+                ) as events:
+                    async for event in events:
+                        emitted = True
+                        yield event
+                return
+            except openai.APIError as error:
+                if emitted or not await self._aprepare_stream_retry(error, attempt, retry_started):
+                    raise translate_error(error) from error
+
+    def _stream_payload(
+        self, request: dict[str, Any], started: float, owned: bool
+    ) -> dict[str, Any]:
+        payload = deepcopy(request)
+        policy = self._retry
+        if policy is not None and owned:
+            remaining = policy.max_elapsed - (time.monotonic() - started)
+            if remaining <= 0:
+                raise LLMTimeoutError("Provider request timed out.")
+            payload["timeout"] = min(float(payload.get("timeout") or remaining), remaining)
+        return payload
+
+    def _prepare_stream_retry(self, error: openai.APIError, attempt: int, started: float) -> bool:
+        policy = self._retry
+        if policy is None or attempt >= policy.max_attempts or not _eligible(error):
+            return False
+        delay = _delay(policy, attempt, error)
+        if time.monotonic() - started + delay >= policy.max_elapsed:
+            return False
+        time.sleep(delay)
+        return True
+
+    async def _aprepare_stream_retry(
+        self, error: openai.APIError, attempt: int, started: float
+    ) -> bool:
+        policy = self._retry
+        if policy is None or attempt >= policy.max_attempts or not _eligible(error):
+            return False
+        delay = _delay(policy, attempt, error)
+        if time.monotonic() - started + delay >= policy.max_elapsed:
+            return False
+        await asyncio.sleep(delay)
+        return True
+
+    @staticmethod
+    def _open_stream(client: Any, request: dict[str, Any]) -> Any:
+        create = client.responses.create
+        check_keywords(create, request)
+        return create(**request)
+
+    @staticmethod
+    async def _aopen_stream(client: Any, request: dict[str, Any]) -> Any:
+        create = client.responses.create
+        check_keywords(create, request)
+        return await create(**request)
+
+    @staticmethod
+    def _stream_event(event: Any) -> StreamEvent | LLMResponse | None:
+        """Translate one provider event: a delta, the final response, or nothing."""
+        event_type = getattr(event, "type", None)
+        if event_type == "response.output_text.delta":
+            delta = getattr(event, "delta", None)
+            return (
+                StreamEvent("text_delta", delta=delta) if isinstance(delta, str) and delta else None
+            )
+        if event_type == "response.completed":
+            completed = normalize(event.response)
+            if completed.tool_calls:
+                raise LLMError("Streaming tool calls are unsupported.")
+            return completed
+        if event_type == "response.incomplete":
+            details = getattr(getattr(event, "response", None), "incomplete_details", None)
+            reason = getattr(details, "reason", None)
+            reason = reason if isinstance(reason, str) else None
+            hint = " Increase max_tokens." if reason == "max_output_tokens" else ""
+            raise StreamInterruptedError(
+                f"Provider stream is incomplete ({reason or 'unknown reason'}).{hint}", reason
+            )
+        if event_type in ("response.failed", "error"):
+            source = event if event_type == "error" else getattr(event, "response", None)
+            if event_type == "response.failed":
+                source = getattr(source, "error", None)
+            code = getattr(source, "code", None)
+            code = code if isinstance(code, str) else None
+            if code == "rate_limit_exceeded":
+                raise RateLimitError("Provider rate limit reached.")
+            if code == "context_length_exceeded":
+                raise ContextLengthExceededError("Provider context length exceeded.")
+            raise StreamInterruptedError(
+                f"Provider stream failed ({code or 'unknown error'}).", code
+            )
+        return None
+
+    def _finish_stream(
+        self, completed: LLMResponse | None, message_count: int, started: float
+    ) -> StreamEvent:
+        if completed is None:
+            raise StreamInterruptedError("Provider stream ended before completion.")
+        self._log(completed, message_count, started)
+        return StreamEvent("completed", response=completed)
+
+    def _consume_stream(
+        self, stream: Any, message_count: int, started: float
+    ) -> Iterator[StreamEvent]:
+        completed: LLMResponse | None = None
+        try:
+            for event in stream:
+                item = self._stream_event(event)
+                if isinstance(item, StreamEvent):
+                    yield item
+                elif item is not None:
+                    completed = item
+            yield self._finish_stream(completed, message_count, started)
+        finally:
+            close = getattr(stream, "close", None)
+            if callable(close):
+                close()
+
+    async def _aconsume_stream(
+        self, stream: Any, message_count: int, started: float
+    ) -> AsyncGenerator[StreamEvent, None]:
+        completed: LLMResponse | None = None
+        try:
+            async for event in stream:
+                item = self._stream_event(event)
+                if isinstance(item, StreamEvent):
+                    yield item
+                elif item is not None:
+                    completed = item
+            yield self._finish_stream(completed, message_count, started)
+        finally:
+            close = getattr(stream, "close", None)
+            if not callable(close):
+                close = getattr(stream, "aclose", None)
+            if callable(close):
+                result = close()
+                if hasattr(result, "__await__"):
+                    await result
 
     @staticmethod
     async def _anormalize(create: Any, payload: dict[str, Any]) -> LLMResponse:

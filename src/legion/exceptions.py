@@ -35,6 +35,18 @@ class LLMError(LegionError):
     """Provider request or response failure."""
 
 
+class StreamInterruptedError(LLMError):
+    """Provider stream ended without a completed response.
+
+    ``reason`` is a provider status code such as ``"max_output_tokens"``; it never contains
+    request content or partial output.
+    """
+
+    def __init__(self, message: str, reason: str | None = None) -> None:
+        super().__init__(message)
+        self.reason = reason
+
+
 class AuthenticationError(LLMError):
     """Provider denied access."""
 
