@@ -458,8 +458,9 @@ def test_M19_primary_failure_never_extracts(tmp_path: Path) -> None:
         goal="Answer",
         memory=MemoryPolicy(subject),
     )
-    with pytest.raises(IndexError):
+    with pytest.raises(LLMError) as caught:
         agent.run("question")
+    assert isinstance(caught.value.__cause__, IndexError)
     assert subject.list() == [] and responses.counts == []
 
 

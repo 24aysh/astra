@@ -12,6 +12,7 @@ from typing import Any, cast
 import openai
 
 from astra.exceptions import (
+    AstraError,
     ConfigurationError,
     ContextLengthExceededError,
     LLMError,
@@ -19,7 +20,14 @@ from astra.exceptions import (
     RateLimitError,
     StreamInterruptedError,
 )
-from astra.reliability import RetryPolicy, _delay, _eligible, request_async, request_sync
+from astra.reliability import (
+    RetryPolicy,
+    _client_failure,
+    _delay,
+    _eligible,
+    request_async,
+    request_sync,
+)
 from astra.tools import Tool
 
 from ..streaming import StreamEvent
@@ -34,6 +42,19 @@ from ._openai import (
 from .models import LLMResponse, Message
 
 logger = logging.getLogger("astra")
+
+
+def _endpoint(client: Any, *path: str) -> Any:
+    """Look up ``client.responses.<path>``; a missing endpoint is a configuration error."""
+    target = getattr(client, "responses", None)
+    for name in path:
+        target = getattr(target, name, None)
+    if not callable(target):
+        raise ConfigurationError(
+            f"The client does not provide responses.{'.'.join(path)}; "
+            "Astra needs an OpenAI Responses-compatible client."
+        )
+    return target
 
 
 class LLM:
@@ -122,7 +143,7 @@ class LLM:
         request.update(self._tool_request(tools))
         started = time.monotonic()
         if self._client is not None:
-            create = self._client.responses.create
+            create = _endpoint(self._client, "create")
             check_keywords(create, request)
             result = request_sync(
                 lambda payload: normalize(create(**payload)), request, self._retry, owned=False
@@ -148,7 +169,7 @@ class LLM:
         request.update(self._tool_request(tools))
         started = time.monotonic()
         if self._async_client is not None:
-            create = self._async_client.responses.create
+            create = _endpoint(self._async_client, "create")
             check_keywords(create, request)
             result = await request_async(
                 lambda payload: self._anormalize(create, payload),
@@ -254,9 +275,13 @@ class LLM:
                     emitted = True
                     yield event
                 return
+            except AstraError:
+                raise
             except openai.APIError as error:
                 if emitted or not self._prepare_stream_retry(error, attempt, retry_started):
                     raise translate_error(error) from error
+            except Exception as error:
+                raise _client_failure(error) from error
 
     async def _astream_with_retries(
         self,
@@ -282,9 +307,13 @@ class LLM:
                         emitted = True
                         yield event
                 return
+            except AstraError:
+                raise
             except openai.APIError as error:
                 if emitted or not await self._aprepare_stream_retry(error, attempt, retry_started):
                     raise translate_error(error) from error
+            except Exception as error:
+                raise _client_failure(error) from error
 
     def _stream_payload(
         self, request: dict[str, Any], started: float, owned: bool
@@ -322,13 +351,13 @@ class LLM:
 
     @staticmethod
     def _open_stream(client: Any, request: dict[str, Any]) -> Any:
-        create = client.responses.create
+        create = _endpoint(client, "create")
         check_keywords(create, request)
         return create(**request)
 
     @staticmethod
     async def _aopen_stream(client: Any, request: dict[str, Any]) -> Any:
-        create = client.responses.create
+        create = _endpoint(client, "create")
         check_keywords(create, request)
         return await create(**request)
 
@@ -499,7 +528,7 @@ class LLM:
         request = self._count_request(messages, tools)
         started = time.monotonic()
         if self._client is not None:
-            count = self._client.responses.input_tokens.count
+            count = _endpoint(self._client, "input_tokens", "count")
             check_keywords(count, request)
             response = request_sync(
                 lambda payload: count(**payload), request, self._retry, owned=False
@@ -531,7 +560,7 @@ class LLM:
         request = self._count_request(messages, tools)
         started = time.monotonic()
         if self._async_client is not None:
-            count = self._async_client.responses.input_tokens.count
+            count = _endpoint(self._async_client, "input_tokens", "count")
             check_keywords(count, request)
             response = await request_async(
                 lambda payload: count(**payload), request, self._retry, owned=False
@@ -557,7 +586,7 @@ class LLM:
     def _compact_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         request = {"model": self.model, "input": deepcopy(items)}
         if self._client is not None:
-            compact = self._client.responses.compact
+            compact = _endpoint(self._client, "compact")
             check_keywords(compact, request)
             response = request_sync(
                 lambda payload: compact(**payload), request, self._retry, owned=False
@@ -574,7 +603,7 @@ class LLM:
     async def _acompact_items(self, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         request = {"model": self.model, "input": deepcopy(items)}
         if self._async_client is not None:
-            compact = self._async_client.responses.compact
+            compact = _endpoint(self._async_client, "compact")
             check_keywords(compact, request)
             response = await request_async(
                 lambda payload: compact(**payload), request, self._retry, owned=False

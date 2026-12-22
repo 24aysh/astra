@@ -280,7 +280,7 @@ def test_F13_F14_failure_and_safe_partial(caplog):
         with pytest.raises(HierarchyTaskError) as caught:
             hierarchy.run("secret-input")
     error = caught.value
-    assert error.task_name == "research" and error.__cause__ is failure
+    assert error.task_name == "research" and error.__cause__.__cause__ is failure
     assert len(error.partial_result.attempts) == 1
     assert error.partial_result.attempts[0].agent_result is None
     assert error.partial_result.worker_usage.total_tokens == 0
@@ -291,7 +291,7 @@ def test_F13_F14_failure_and_safe_partial(caplog):
     hierarchy, _, worker = setup([manager_failure], [])
     with pytest.raises(HierarchyTaskError) as caught:
         hierarchy.run("topic")
-    assert caught.value.task_name is None and caught.value.__cause__ is manager_failure
+    assert caught.value.task_name is None and caught.value.__cause__.__cause__ is manager_failure
     assert worker.calls == []
 
 

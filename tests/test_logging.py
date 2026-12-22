@@ -3,7 +3,7 @@ import logging
 import pytest
 from conftest import FakeClient, response
 
-from astra import LLM
+from astra import LLM, LLMError
 
 
 def test_A15_A18_metadata_only(caplog):
@@ -27,7 +27,7 @@ def test_A15_A18_metadata_only(caplog):
 
 
 def test_A18_failure_does_not_log_provider_error(caplog):
-    with caplog.at_level(logging.DEBUG, logger="astra"), pytest.raises(RuntimeError):
+    with caplog.at_level(logging.DEBUG, logger="astra"), pytest.raises(LLMError):
         LLM("m", client=FakeClient(error=RuntimeError("sensitive"))).complete(
             [{"role": "user", "content": "prompt-text"}]
         )

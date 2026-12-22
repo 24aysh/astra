@@ -258,7 +258,7 @@ def test_G11_G14_merger_failure_and_safe_logging(caplog):
     with caplog.at_level(logging.DEBUG, logger="astra"):
         with pytest.raises(ParallelMergerError) as caught:
             runner.run("secret-input")
-    assert caught.value.__cause__ is merger.error
+    assert caught.value.__cause__.__cause__ is merger.error
     assert len(caught.value.partial_result.task_results) == 2
     assert caught.value.partial_result.worker_usage.total_tokens == 10
     assert "Parallel worker started" in caplog.text

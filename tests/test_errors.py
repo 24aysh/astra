@@ -67,15 +67,21 @@ def test_A21_unknown_keyword():
         client.close()
 
 
-def test_unrelated_errors_propagate():
-    error = RuntimeError("programmer error")
-    with pytest.raises(RuntimeError) as raised:
+@pytest.mark.parametrize("error", [RuntimeError("client defect"), TypeError("client defect")])
+def test_non_openai_client_errors_become_llm_errors(error):
+    with pytest.raises(LLMError) as raised:
         LLM("m", client=FakeClient(error=error)).complete([{"role": "user", "content": "hi"}])
-    assert raised.value is error
+    assert raised.value.__cause__ is error
+    assert "client defect" not in str(raised.value)
 
 
-def test_unrelated_type_errors_propagate():
-    error = TypeError("implementation defect")
-    with pytest.raises(TypeError) as raised:
-        LLM("m", client=FakeClient(error=error)).complete([{"role": "user", "content": "hi"}])
-    assert raised.value is error
+def test_client_without_responses_endpoint_is_configuration_error():
+    with pytest.raises(ConfigurationError):
+        LLM("m", client=object()).complete([{"role": "user", "content": "hi"}])
+
+
+def test_keyboard_interrupt_is_not_wrapped():
+    with pytest.raises(KeyboardInterrupt):
+        LLM("m", client=FakeClient(error=KeyboardInterrupt())).complete(
+            [{"role": "user", "content": "hi"}]
+        )

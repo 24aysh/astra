@@ -15,7 +15,7 @@ from typing import Any, TypeVar
 
 import openai
 
-from .exceptions import LLMTimeoutError, RetryConfigurationError
+from .exceptions import AstraError, LLMError, LLMTimeoutError, RetryConfigurationError
 from .llm._openai import translate_error
 
 T = TypeVar("T")
@@ -85,6 +85,14 @@ def _delay(policy: RetryPolicy, attempt: int, error: openai.APIError) -> float:
     return float(max(jittered, server) if server is not None else jittered)
 
 
+def _client_failure(error: Exception) -> LLMError:
+    """Wrap a non-OpenAI exception from an injected or compatible client.
+
+    The original exception stays available as ``__cause__``.
+    """
+    return LLMError(f"Provider client request failed ({type(error).__name__}).")
+
+
 def request_sync(
     call: Callable[[dict[str, Any]], T],
     request: dict[str, Any],
@@ -106,6 +114,8 @@ def request_sync(
             payload["timeout"] = min(float(payload.get("timeout") or remaining), remaining)
         try:
             return call(payload)
+        except AstraError:
+            raise
         except openai.APIError as error:
             last_error = error
             if policy is None or attempt == attempts or not _eligible(error):
@@ -114,6 +124,8 @@ def request_sync(
             if time.monotonic() - started + delay >= policy.max_elapsed:
                 raise translate_error(error) from error
             time.sleep(delay)
+        except Exception as error:
+            raise _client_failure(error) from error
     raise AssertionError("Unreachable retry state.")
 
 
@@ -138,6 +150,8 @@ async def request_async(
             payload["timeout"] = min(float(payload.get("timeout") or remaining), remaining)
         try:
             return await call(payload)
+        except AstraError:
+            raise
         except openai.APIError as error:
             last_error = error
             if policy is None or attempt == attempts or not _eligible(error):
@@ -146,4 +160,6 @@ async def request_async(
             if time.monotonic() - started + delay >= policy.max_elapsed:
                 raise translate_error(error) from error
             await asyncio.sleep(delay)
+        except Exception as error:
+            raise _client_failure(error) from error
     raise AssertionError("Unreachable retry state.")

@@ -197,7 +197,7 @@ def test_V7_worker_failure_keeps_cause_and_record():
     client = ScriptedClient(tool_reply(delegate_call()), failure)
     with pytest.raises(DelegationError) as caught:
         make_agent(client, delegation=True).run("go")
-    assert caught.value.__cause__ is failure
+    assert caught.value.__cause__.__cause__ is failure
     assert caught.value.partial_result.delegations[0].result is None
     assert "private failure text" not in str(caught.value)
 
@@ -292,7 +292,7 @@ def test_V13_exhaustion_and_V14_target_failure():
     )
     with pytest.raises(RoutedAgentError) as caught:
         router.run("go")
-    assert caught.value.__cause__ is failure
+    assert caught.value.__cause__.__cause__ is failure
     assert caught.value.route_name == "billing"
 
 
@@ -301,7 +301,7 @@ def test_V13_router_failure_preserves_cause():
     router = make_router(ScriptedClient(failure), ScriptedClient(), ScriptedClient())
     with pytest.raises(RoutingError) as caught:
         router.run("go")
-    assert caught.value.__cause__ is failure
+    assert caught.value.__cause__.__cause__ is failure
     assert caught.value.router_calls == []
     assert "private router detail" not in str(caught.value)
 
