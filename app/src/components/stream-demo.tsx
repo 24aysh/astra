@@ -10,30 +10,39 @@ const F = "text-[#1d5bff]"; // call / name
 const P = "text-ink"; // plain
 
 const CODE: Tok[][] = [
-  [[K, "from "], [P, "astra "], [K, "import "], [P, "LLM, Agent"]],
+  [[K, "from "], [P, "astra "], [K, "import "], [P, "LLM, Agent, tool"]],
+  [],
+  [[F, "@tool"]],
+  [[K, "def "], [F, "read_file"], [P, "(path: str) -> str:"]],
+  [[S, '    """Read a text file."""']],
+  [[K, "    return "], [F, "open"], [P, "(path).read()"]],
   [],
   [[P, "agent = "], [F, "Agent"], [P, "("]],
-  [[P, "    llm="], [F, "LLM"], [P, "("], [S, '"gpt-6-luna"'], [P, ", max_tokens="], [F, "1024"], [P, "),"]],
-  [[P, "    role="], [S, '"Tutor"'], [P, ","]],
-  [[P, "    goal="], [S, '"Explain technical ideas simply"'], [P, ","]],
+  [[P, "    llm="], [F, "LLM"], [P, "("], [S, '"gpt-6-luna"'], [P, "),"]],
+  [[P, "    role="], [S, '"Code reviewer"'], [P, ", goal="], [S, '"Explain code"'], [P, ","]],
+  [[P, "    tools=[read_file],"]],
   [[P, ")"]],
   [],
-  [[K, "for "], [P, "event "], [K, "in "], [P, "agent."], [F, "stream"], [P, "("]],
-  [[S, '    "Explain a state graph in two sentences."']],
-  [[P, "):"]],
-  [[K, "    if "], [P, "event.type == "], [S, '"text_delta"'], [P, ":"]],
+  [[K, "for "], [P, "event "], [K, "in "], [P, "agent."], [F, "stream"], [P, "("], [S, '"What does app.py do?"'], [P, "):"]],
+  [[K, "    if "], [P, "event.type == "], [S, '"tool_call"'], [P, ":"]],
+  [[F, "        print"], [P, "("], [S, '"running"'], [P, ", event.tool_call.name)"]],
+  [[K, "    elif "], [P, "event.type == "], [S, '"text_delta"'], [P, ":"]],
   [[F, "        print"], [P, "(event.delta, end="], [S, '""'], [P, ")"]],
 ];
 
 const OUTPUT =
-  "A state graph runs plain Python functions over typed state. Fixed edges fan out, a route picks one branch, and a join waits for every branch to resolve before it runs.";
+  "app.py starts a small web server. It reads its settings from the environment, registers two routes, and serves them on port 8000.";
 
 // Split into word-sized deltas, the way text arrives from the Responses API.
 const DELTAS = OUTPUT.match(/\S+\s*/g) ?? [OUTPUT];
 
+// Tool progress before any text: 0 = not started, 1 = running, 2 = finished.
+type ToolPhase = 0 | 1 | 2;
+
 export function StreamDemo() {
   const [shown, setShown] = useState(0);
   const [done, setDone] = useState(false);
+  const [tool, setTool] = useState<ToolPhase>(0);
   const timer = useRef<number | null>(null);
 
   const stop = () => {
@@ -47,6 +56,7 @@ export function StreamDemo() {
     // All state changes happen in timer callbacks, never synchronously in the effect.
     if (reduce) {
       timer.current = window.setTimeout(() => {
+        setTool(2);
         setShown(DELTAS.length);
         setDone(true);
       }, 0);
@@ -54,9 +64,16 @@ export function StreamDemo() {
     }
     let i = 0;
     const reset = () => {
+      setTool(0);
       setShown(0);
       setDone(false);
-      timer.current = window.setTimeout(tick, 900);
+      timer.current = window.setTimeout(() => {
+        setTool(1);
+        timer.current = window.setTimeout(() => {
+          setTool(2);
+          timer.current = window.setTimeout(tick, 500);
+        }, 900);
+      }, 600);
     };
     const tick = () => {
       i += 1;
@@ -81,7 +98,7 @@ export function StreamDemo() {
         {/* Code */}
         <div className="min-w-0 border-b border-[#e6ecf7] md:border-r md:border-b-0">
           <div className="flex items-center justify-between px-5 pt-4 pb-2">
-            <span className="font-mono text-[12px] text-slate">streaming.py</span>
+            <span className="font-mono text-[12px] text-slate">review.py</span>
             <span className="rounded-full bg-mist px-2.5 py-0.5 text-[12px] font-medium text-astra">
               Python 3.10+
             </span>
@@ -123,6 +140,26 @@ export function StreamDemo() {
               Run again
             </button>
           </div>
+          <div className="px-5 pt-2 font-mono text-[12.5px] leading-[1.7]">
+            {tool > 0 ? (
+              <div className="flex items-center gap-2 text-slate">
+                <span
+                  aria-hidden="true"
+                  className={
+                    tool === 1
+                      ? "h-1.5 w-1.5 rounded-full bg-astra motion-safe:animate-pulse"
+                      : "h-1.5 w-1.5 rounded-full bg-[#0f7b4f]"
+                  }
+                />
+                <span>
+                  {tool === 1 ? "running" : "ran"} <span className="text-ink">read_file</span>(
+                  <span className="text-[#0f7b4f]">&quot;app.py&quot;</span>)
+                </span>
+              </div>
+            ) : (
+              <div aria-hidden="true" className="h-[1.7em]" />
+            )}
+          </div>
           <p
             aria-live="polite"
             className="flex-1 px-5 pt-2 pb-4 text-[15px] leading-[1.6] text-ink"
@@ -144,7 +181,13 @@ export function StreamDemo() {
           <div className="border-t border-[#e6ecf7] px-5 py-3 font-mono text-[12px] text-slate">
             {done ? (
               <span>
-                <span className="text-[#0f7b4f]">completed</span> {DELTAS.length} text_delta events, usage reported
+                <span className="text-[#0f7b4f]">completed</span> 1 tool call, {DELTAS.length}{" "}
+                text_delta events
+              </span>
+            ) : tool < 2 ? (
+              <span>
+                <span className="text-astra">{tool === 1 ? "tool_call" : "waiting"}</span>{" "}
+                {tool === 1 ? "read_file" : ""}
               </span>
             ) : (
               <span>

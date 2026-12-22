@@ -45,7 +45,7 @@ async def say_hi() -> str:
 
 ## Build an agent
 
-An `Agent` takes an `LLM`, a role, a goal and an optional persona. It builds a fixed system prompt from them and sends it with your input. Without tools, each `run` or `arun` makes exactly one request.
+An `Agent` takes an `LLM`, a role and a goal, and turns them into a system prompt. Add `instructions` for anything else the model should follow. Without tools, each `run` or `arun` makes exactly one request.
 
 ```python
 from astra import Agent, LLM
@@ -54,17 +54,17 @@ agent = Agent(
     llm=LLM("gpt-6-luna", max_tokens=128),
     role="Research analyst",
     goal="Explain technical subjects clearly",
-    persona="Be concise and direct",
+    instructions="Answer in at most three sentences. Say when you are unsure.",
 )
 result = agent.run("Explain vector databases in two sentences.")
 print(result.output)
 ```
 
-The system prompt is `You are {role}.\n\nYour goal: {goal}`, followed by `\n\nPersona: {persona}` when you give one. Only a response that finishes with `stop` counts as a completed result; `length`, `content_filter` and `other` raise `AgentError` with the response attached. Use `await agent.arun(...)` from async code.
+The system prompt is `You are {role}.\n\nYour goal: {goal}`, then `Persona: {persona}` if you pass a `persona`, then your `instructions` as written. To write the whole prompt yourself, pass `system_prompt=` instead; it can't be combined with `persona` or `instructions`. Only a response that finishes with `stop` counts as a completed result; `length`, `content_filter` and `other` raise `AgentError` with the response attached. Use `await agent.arun(...)` from async code.
 
 # Agents
 
-## Tools and limits
+## Tools
 
 Decorate typed, documented functions with `@tool` and pass them to the agent. Astra sends each tool's parameter schema to the model, validates the model's arguments before running a batch, runs the tools in the model's order and returns each result under its call ID.
 
@@ -85,9 +85,33 @@ result = agent.run("What is 17 plus 25?")
 print(result.output, result.iterations, result.usage.total_tokens)
 ```
 
-Every run is capped: by default 8 model requests and 32 tool calls. Change them in the constructor or per run with `max_iterations=` and `max_tool_calls=`. When a limit is hit, the error carries the partial result in `.result`. A failing tool stops the run and is never retried.
+`run` takes synchronous tools and `arun` takes asynchronous ones. Mixing them fails before any request is sent. `result.steps` records each model response and every `ToolExecution`, with its arguments, output and duration.
 
-`run` takes synchronous tools and `arun` takes asynchronous ones. Mixing them fails before any request is sent. `result.steps` records each model response and tool execution.
+When a tool raises, the run keeps going. The model gets the error as that call's result, for example `Error: FileNotFoundError: no such file: app.py`, and can fix its approach. A call to a tool that doesn't exist, or with arguments that don't match the schema, comes back the same way. These executions have `error=True`. The exception text is sent to the model, so keep secrets out of tool error messages.
+
+To stop the run on the first bad call instead, pass `tool_errors="raise"`: a failing tool then raises `ToolExecutionError` with the original exception as `__cause__`, and an unknown tool or invalid arguments raise `ToolCallError` before any tool in the batch runs. Either way, Astra never retries a tool.
+
+## Limits and stopped runs
+
+Every run is capped at 50 model requests and 150 tool calls by default. Set your own in the constructor, or for one run with `max_iterations=` and `max_tool_calls=`. Reaching a limit raises `MaxIterationsError` or `MaxToolCallsError`; the calls the model asked for in that last response don't run.
+
+A run can also stop because of a provider error, `Ctrl-C` or task cancellation. Whatever the reason, the exception carries the work finished so far, and `partial_result(error)` returns it as an `AgentResult` (or `None` if the model never answered). If the run had a `conversation`, the partial result's `conversation` contains the whole turn: your input, every tool call with its output, and a `No result: …` output for each call that didn't finish. Pass it to the next run and the model knows exactly what already happened, including changes its tools made.
+
+```python
+from astra import AgentError, Conversation, partial_result
+
+conversation = Conversation()
+while task := input("> "):
+    try:
+        result = agent.run(task, conversation=conversation)
+        print(result.output)
+        conversation = result.conversation
+    except (AgentError, KeyboardInterrupt) as error:
+        partial = partial_result(error)
+        if partial is not None and partial.conversation is not None:
+            conversation = partial.conversation
+        print("Stopped:", type(error).__name__)
+```
 
 ## Conversations and context
 
@@ -110,28 +134,38 @@ second = agent.run("What is my name?", conversation=conversation)
 print(second.output)
 ```
 
-With a `ContextPolicy`, Astra counts input tokens before each request. When the count reaches your threshold, it compacts the completed history with the Responses API and counts again. Set `max_context_tokens` to your model's real window. If the request still doesn't fit, Astra raises `ContextBudgetExceededError` rather than trimming your input or tool output. You can also compact on demand with `agent.compact(conversation)`.
+A conversation isn't tied to one agent. If the system prompt changes, the history carries on, so details that change between turns, such as the date or `git status`, belong in `instructions`; build a fresh `Agent` each turn. It also moves to another model: Astra drops the old model's reasoning items and keeps the messages and tool calls. Only a conversation that has been compacted must stay on its model.
+
+A `ContextPolicy` keeps requests inside the model's window. Before each request, Astra estimates its input tokens: it takes the input tokens the provider reported for the previous request and adds roughly one token per four characters of whatever is new. That costs no API calls and works with any OpenAI-compatible provider. When the estimate reaches `compact_at_ratio` of the budget, Astra compacts the finished history with the Responses `compact` endpoint, then checks again. If the request still doesn't fit, it raises `ContextBudgetExceededError` and never trims your input or tool output. Set `max_context_tokens` to your model's real window. You can also compact on demand with `agent.compact(conversation)`.
+
+For exact numbers, pass `token_counter="provider"`. Astra then asks the Responses input-token counting endpoint before every request, which is one extra API call each time and needs a provider that supports it.
 
 Astra sends `store=False` and replays history itself, so no conversation is kept on OpenAI's side. `Conversation.items` holds the complete history, including reasoning items; treat it as sensitive data.
 
 ## Streaming
 
-`LLM.stream()` and `Agent.stream()` yield a `text_delta` event for each piece of text as it arrives, then one `completed` event with the full response and usage. Use `astream()` from async code.
+`agent.stream()` runs the agent and yields events as they happen, so you can show progress while it works:
+
+- `text_delta`: a piece of the model's text, in `event.delta`
+- `tool_call`: a tool is about to run; `event.tool_call` has its name and arguments
+- `tool_result`: the tool finished; `event.tool_execution` has its output, duration and `error` flag
+- `completed`: the run is done; `event.result` is the `AgentResult`
 
 ```python
-from astra import LLM, Message
-
-llm = LLM("gpt-6-luna")
-for event in llm.stream([Message(role="user", content="Say hello.")]):
+for event in agent.stream("What is 17 plus 25?"):
     if event.type == "text_delta":
         print(event.delta, end="", flush=True)
-    else:
-        print("\nTokens:", event.response.usage.total_tokens)
+    elif event.type == "tool_call":
+        print(f"[running {event.tool_call.name}]")
+    elif event.type == "completed":
+        print("\nTokens:", event.result.usage.total_tokens)
 ```
 
-Agent streams work with agents that have no tools, memory or delegation. Treat deltas as provisional until the `completed` event: if the stream fails or ends early, Astra raises instead of sending it. An interrupted stream raises `StreamInterruptedError`, and its `reason` holds the provider's status, such as `"max_output_tokens"`. Reasoning models spend output tokens before writing text, so a small `max_tokens` can end a stream before any text appears.
+A stream works with everything `run` does: tools, memory, delegation, conversations, limits and `memory_query`. Use `astream()` with `async for` in async code. The returned stream has `result`, set once the run completes, and `partial_result`, which you can read at any point, including after you break out of the loop or press `Ctrl-C`. Closing the stream closes the provider connection.
 
-Once text has been sent, a failed stream is not retried, because a replay could repeat text. Closing the iterator closes the provider stream.
+For a single request without an agent, `LLM.stream(messages)` yields the `text_delta` events and a final `completed` event that carries the response in `event.response`.
+
+Text you've printed is provisional until `completed` arrives. If the provider stream fails or ends early, Astra raises `StreamInterruptedError`, and its `reason` holds the provider's status, such as `"max_output_tokens"`. Once text has arrived, a failed request is not retried, because a replay could repeat it. Reasoning models spend output tokens before writing any text, so a small `max_tokens` can end a stream before text appears.
 
 ## Memory
 
@@ -157,6 +191,12 @@ print(result.output)
 ```
 
 With a `MemoryPolicy`, the agent recalls relevant facts before answering. After a successful answer, a separate memory agent reads the conversation and saves facts worth keeping. Turn either step off with `auto_recall=False` or `auto_update=False`. These steps make extra billable calls.
+
+Recall searches memory with the whole input. If your input carries more than the task, such as an environment block, pass the task alone as `memory_query=`. The search uses that text, and the model still gets your full input:
+
+```python
+result = agent.run(f"{task}\n\n{environment}", memory_query=task)
+```
 
 `memory.remember(text)` skips exact duplicates. For a fact that is similar but not identical, it returns `status="similar"` and the candidates, and you choose to skip, replace or keep both. The SQLite file holds facts in plain text, so choose its location and permissions with care. Search runs in Python and suits small stores, roughly 10,000 records per namespace.
 
@@ -190,7 +230,7 @@ result = router.run("Why was I charged twice?")
 print(result.route_name, result.output)
 ```
 
-Workers get the role, goal and instruction the parent writes for them, and nothing else: no conversation, tools or memory, and they cannot delegate further. `max_workers` caps how many start per run. A failing worker stops the parent with `DelegationError`.
+Workers get the role, goal and instruction the parent writes for them, and nothing else: no conversation, tools or memory, and they cannot delegate further. Each worker makes one request. `max_workers` caps how many start per run. A failing worker stops the parent with `DelegationError`.
 
 ## Sequential
 
@@ -352,7 +392,7 @@ A `SQLiteCheckpointer` saves the state after every completed graph step. After a
 
 ## Testing without the network
 
-Pass any object with `responses.create` as `client=`, or its async equivalent as `async_client=`. Astra never closes or changes a client you give it, so a fake works for tests:
+Pass any object with `responses.create` as `client=`, or its async equivalent as `async_client=`. Astra never closes or changes a client you give it, so a fake works for tests. A `ContextPolicy` needs nothing more, since token estimates are local; only `token_counter="provider"` also needs `responses.input_tokens.count`, and compaction needs `responses.compact`.
 
 ```python
 from types import SimpleNamespace
@@ -375,7 +415,7 @@ assert result.content == "hello"
 
 ## Errors and logging
 
-Every public error derives from `AstraError`. The original SDK exception is kept as `__cause__`.
+Every error Astra raises derives from `AstraError`, with the original exception kept as `__cause__`. That holds for injected and OpenAI-compatible clients too: anything they raise becomes an `LLMError`, and a client missing a `responses` method Astra needs raises `ConfigurationError`. `KeyboardInterrupt` and task cancellation pass through unchanged. Once the model has answered at least once, any error that ends an agent run also carries a partial result; read it with `partial_result(error)`.
 
 ```text
 ConfigurationError
@@ -390,12 +430,15 @@ LLMError
     ContextLengthExceededError
 AgentError (incomplete agent response; exposes response)
   AgentConfigurationError
-  ToolCallError
-  ToolExecutionError
+  ToolCallError (duplicate call IDs; bad calls with tool_errors="raise")
+  ToolExecutionError (tool failures with tool_errors="raise")
   MaxIterationsError
   MaxToolCallsError
   ContextBudgetExceededError
+  DelegationError
+  DelegationLimitError
+  MemoryUpdateError
 ToolDefinitionError
 ```
 
-The `astra` logger emits DEBUG records for successful calls with the model, message count, latency and usage only. Astra installs no handlers. Its log records and error messages never include credentials or message text.
+The `astra` logger emits DEBUG records for successful calls with the model, message count, latency and usage only. Astra installs no handlers. Its log records and error messages never include credentials or message text. Tool error results are different: they go to the model, not to your logs, and contain the exception's message.

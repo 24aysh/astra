@@ -60,6 +60,29 @@ const GLYPHS: Record<string, ReactNode> = {
   ),
 };
 
+const FEATURES = [
+  {
+    api: 'tool_errors="return"',
+    title: "Tool errors reach the model",
+    body: "A tool that raises returns its error as the call's result, so the model can read it and try another way.",
+  },
+  {
+    api: "partial_result(error)",
+    title: "Stopped runs keep their work",
+    body: "Hit a limit, lose the connection or press Ctrl-C: the turn's tool calls and results stay in the conversation.",
+  },
+  {
+    api: "agent.stream()",
+    title: "Progress as it happens",
+    body: "Stream text, every tool call and every tool result from agents with tools, memory and delegation.",
+  },
+  {
+    api: "ContextPolicy()",
+    title: "Context without extra calls",
+    body: "Token budgets are estimated locally, so compaction works with any OpenAI-compatible provider.",
+  },
+];
+
 const PATTERNS = [
   {
     key: "sequential",
@@ -107,7 +130,7 @@ export default function Home() {
             href={`${REPO}/blob/main/examples/streaming_live.py`}
             className="group inline-flex items-center rounded-full border border-white/15 bg-white/[0.06] py-1 pr-1 pl-4 text-[14px] text-white/80 backdrop-blur-sm transition-colors hover:border-white/30"
           >
-            v9.1 adds streaming
+            <span className="whitespace-nowrap">Streaming with tools</span>
             <span className="ml-3 inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-white/10 px-3 py-1 font-medium text-white transition-colors group-hover:bg-white/15">
               See the example <Chevron />
             </span>
@@ -137,6 +160,34 @@ export default function Home() {
             <StreamDemo />
           </div>
         </div>
+      </section>
+
+      <section aria-labelledby="features-title" className="on-light mx-auto max-w-[1320px] px-5 pt-24 sm:px-8 lg:px-10 lg:pt-32">
+        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+          <h2
+            id="features-title"
+            className="max-w-[18ch] text-[clamp(2rem,4vw,3rem)] leading-[1.05] font-medium tracking-[-0.035em] text-ink"
+          >
+            Built for agents that work for a while.
+          </h2>
+          <Link
+            href="/docs#limits-and-stopped-runs"
+            className="inline-flex items-center gap-1 text-[15px] font-medium text-astra hover:underline"
+          >
+            How stopped runs work <Chevron />
+          </Link>
+        </div>
+        <ul className="mt-12 grid gap-px overflow-hidden rounded-[20px] border border-[#e3e9f5] bg-[#e3e9f5] sm:grid-cols-2 lg:grid-cols-4">
+          {FEATURES.map((f) => (
+            <li key={f.title} className="flex flex-col bg-white p-6 sm:p-7">
+              <code className="self-start rounded-full bg-mist px-2.5 py-0.5 font-mono text-[12.5px] text-astra">
+                {f.api}
+              </code>
+              <h3 className="mt-5 text-[18px] font-medium tracking-[-0.01em] text-ink">{f.title}</h3>
+              <p className="mt-2 text-[15px] leading-[1.6] text-slate">{f.body}</p>
+            </li>
+          ))}
+        </ul>
       </section>
 
       <section id="patterns" className="on-light mx-auto max-w-[1320px] px-5 py-24 sm:px-8 lg:px-10 lg:py-32">

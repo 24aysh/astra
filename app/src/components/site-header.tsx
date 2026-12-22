@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Logo } from "@/components/logo";
-export const REPO = "https://github.com/24aysh/legion";
+export const REPO = "https://github.com/24aysh/astra";
 const X_PROFILE = "https://x.com/24aysh";
 
 const NAV = [
