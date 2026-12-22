@@ -31,6 +31,7 @@ For native async I/O, call from an async application:
 ```python
 from legion import LLM, Message
 
+
 async def say_hi() -> str:
     llm = LLM("gpt-6-luna", max_tokens=128, timeout=30)
     result = await llm.acomplete([Message(role="user", content="Say hi.")])
@@ -73,12 +74,16 @@ Decorate typed, documented functions with `@tool` and pass them explicitly to an
 ```python
 from legion import Agent, LLM, tool
 
+
 @tool
 def add(a: int, b: int) -> int:
     """Add two integers."""
     return a + b
 
-agent = Agent(llm=LLM("gpt-6-luna", max_tokens=128), role="Calculator", goal="Answer sums", tools=[add])
+
+agent = Agent(
+    llm=LLM("gpt-6-luna", max_tokens=128), role="Calculator", goal="Answer sums", tools=[add]
+)
 result = agent.run("What is 17 plus 25?")
 print(result.output, result.iterations, result.usage.total_tokens)
 ```
@@ -167,13 +172,21 @@ from legion import Agent, LLM, Route, Router
 
 llm = LLM("gpt-6-luna")
 dispatcher = Agent(llm=llm, role="Dispatcher", goal="Choose the right specialist")
-billing = Agent(llm=llm, role="Billing specialist", goal="Resolve billing questions",
-                delegation=True, max_workers=2)
+billing = Agent(
+    llm=llm,
+    role="Billing specialist",
+    goal="Resolve billing questions",
+    delegation=True,
+    max_workers=2,
+)
 technical = Agent(llm=llm, role="Technical specialist", goal="Resolve product issues")
-router = Router(router=dispatcher, routes={
-    "billing": Route(agent=billing, description="Charges, invoices and refunds"),
-    "technical": Route(agent=technical, description="Product faults and errors"),
-})
+router = Router(
+    router=dispatcher,
+    routes={
+        "billing": Route(agent=billing, description="Charges, invoices and refunds"),
+        "technical": Route(agent=technical, description="Product faults and errors"),
+    },
+)
 result = router.run("Why was I charged twice?")
 print(result.route_name, result.output)
 print(result.agent_result.delegations)
@@ -189,21 +202,23 @@ The parent model supplies each worker's role, goal, and self-contained instructi
 from typing import TypedDict
 from legion import END, START, StateGraph
 
+
 class State(TypedDict):
     number: int
     result: str
+
 
 builder = StateGraph(State)
 builder.add_node("classify", lambda state: {})
 builder.add_node("even", lambda state: {"result": "Even"})
 builder.add_node("odd", lambda state: {"result": "Odd"})
-builder.add_node("answer", lambda state: {
-    "result": f"{state['number']} is {state['result']}"
-})
+builder.add_node("answer", lambda state: {"result": f"{state['number']} is {state['result']}"})
 builder.add_edge(START, "classify")
-builder.add_conditional_edges("classify", lambda state: "even" if state["number"] % 2 == 0 else "odd", {
-    "even": "even", "odd": "odd"
-})
+builder.add_conditional_edges(
+    "classify",
+    lambda state: "even" if state["number"] % 2 == 0 else "odd",
+    {"even": "even", "odd": "odd"},
+)
 builder.add_edge("even", "answer")
 builder.add_edge("odd", "answer")
 builder.add_edge("answer", END)
@@ -225,10 +240,22 @@ from legion import Agent, LLM, Task, Legion
 
 researcher = Agent(llm=LLM("gpt-6-luna"), role="Researcher", goal="Find useful facts")
 writer = Agent(llm=LLM("gpt-6-luna"), role="Writer", goal="Write clear summaries")
-workflow = Legion(tasks=[
-    Task(name="research", description="Research the request", expected_output="Key findings", agent=researcher),
-    Task(name="write", description="Write a summary", expected_output="A concise summary", agent=writer),
-])
+workflow = Legion(
+    tasks=[
+        Task(
+            name="research",
+            description="Research the request",
+            expected_output="Key findings",
+            agent=researcher,
+        ),
+        Task(
+            name="write",
+            description="Write a summary",
+            expected_output="A concise summary",
+            agent=writer,
+        ),
+    ]
+)
 result = workflow.run("Explain vector databases")
 print(result.output)
 ```
@@ -247,8 +274,12 @@ researcher = Agent(llm=LLM("gpt-6-luna"), role="Researcher", goal="Find useful f
 writer = Agent(llm=LLM("gpt-6-luna"), role="Writer", goal="Write clear summaries")
 team = HierarchicalLegion(
     tasks=[
-        HierarchicalTask(name="research", description="Research the topic", expected_output="Key findings"),
-        HierarchicalTask(name="write", description="Write a report", expected_output="A concise report"),
+        HierarchicalTask(
+            name="research", description="Research the topic", expected_output="Key findings"
+        ),
+        HierarchicalTask(
+            name="write", description="Write a report", expected_output="A concise report"
+        ),
     ],
     manager=manager,
     workers={"researcher": researcher, "writer": writer},
@@ -271,8 +302,18 @@ reviewer = Agent(llm=LLM("gpt-6-luna"), role="Reviewer", goal="Find caveats")
 merger = Agent(llm=LLM("gpt-6-luna"), role="Merger", goal="Combine findings")
 team = ParallelLegion(
     tasks=[
-        Task(name="facts", description="Research facts", expected_output="Key facts", agent=researcher),
-        Task(name="caveats", description="Find caveats", expected_output="Key caveats", agent=reviewer),
+        Task(
+            name="facts",
+            description="Research facts",
+            expected_output="Key facts",
+            agent=researcher,
+        ),
+        Task(
+            name="caveats",
+            description="Find caveats",
+            expected_output="Key caveats",
+            agent=reviewer,
+        ),
     ],
     merger=merger,
     max_concurrency=2,
@@ -347,8 +388,13 @@ from types import SimpleNamespace
 from legion import LLM, Message
 
 reply = SimpleNamespace(
-    id="example", model="example", status="completed", usage=None,
-    output=[SimpleNamespace(type="message", content=[SimpleNamespace(type="output_text", text="hello")])],
+    id="example",
+    model="example",
+    status="completed",
+    usage=None,
+    output=[
+        SimpleNamespace(type="message", content=[SimpleNamespace(type="output_text", text="hello")])
+    ],
 )
 client = SimpleNamespace(responses=SimpleNamespace(create=lambda **kw: reply))
 result = LLM("example", client=client).complete([Message(role="user", content="hi")])
