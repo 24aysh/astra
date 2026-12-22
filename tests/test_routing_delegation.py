@@ -61,7 +61,7 @@ def raw_delegate(call_id, instruction):
     )
 
 
-def make_agent(client, *, delegation=False, max_workers=2, tools=None):
+def make_agent(client, *, delegation=False, max_workers=2, tools=None, tool_errors="return"):
     return Agent(
         llm=LLM("m", client=client, async_client=client),
         role="Lead",
@@ -69,6 +69,7 @@ def make_agent(client, *, delegation=False, max_workers=2, tools=None):
         delegation=delegation,
         max_workers=max_workers,
         tools=tools,
+        tool_errors=tool_errors,
     )
 
 
@@ -115,7 +116,7 @@ def test_V2_context_counter_receives_delegate_schema():
         role="Lead",
         goal="Answer",
         delegation=True,
-        context=ContextPolicy(max_context_tokens=100, output_reserve=10),
+        context=ContextPolicy(max_context_tokens=100, output_reserve=10, token_counter="provider"),
     )
     agent.run("hello")
     assert counted[0]["tools"][0]["name"] == "delegate"
@@ -124,7 +125,7 @@ def test_V2_context_counter_receives_delegate_schema():
 def test_V3_invalid_arguments_do_not_spawn_worker():
     client = ScriptedClient(tool_reply(delegate_call(instruction="   ")))
     with pytest.raises(ToolCallError) as caught:
-        make_agent(client, delegation=True).run("go")
+        make_agent(client, delegation=True, tool_errors="raise").run("go")
     assert caught.value.reason == "invalid_arguments"
     assert len(client.calls) == 1
 

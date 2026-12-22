@@ -12,7 +12,6 @@ import pytest
 from astra import (
     LLM,
     Agent,
-    AgentConfigurationError,
     ContextLengthExceededError,
     InvalidMessageError,
     LLMTimeoutError,
@@ -277,16 +276,64 @@ async def test_async_cancellation_closes_stream() -> None:
     assert stream.closed
 
 
-def test_agent_stream_rejects_unsupported_configuration_before_call() -> None:
+def tool_call_response() -> SimpleNamespace:
+    return SimpleNamespace(
+        id="stream-0",
+        model="reported-model",
+        status="completed",
+        output=[
+            SimpleNamespace(
+                type="function_call", call_id="c1", name="add", arguments='{"a":2,"b":3}'
+            )
+        ],
+        usage=SimpleNamespace(input_tokens=4, output_tokens=2, total_tokens=6),
+    )
+
+
+def test_agent_stream_runs_tools_and_reports_progress() -> None:
     @tool
     def add(a: int, b: int) -> int:
         """Add values."""
         return a + b
 
-    client = stream_client(SyncStream([]))
+    streams = [
+        SyncStream([SimpleNamespace(type="response.completed", response=tool_call_response())]),
+        SyncStream(
+            [
+                SimpleNamespace(type="response.output_text.delta", delta="hel"),
+                SimpleNamespace(type="response.output_text.delta", delta="lo"),
+                SimpleNamespace(type="response.completed", response=completed_response()),
+            ]
+        ),
+    ]
+    requests: list[dict[str, Any]] = []
+
+    def create(**kwargs: Any) -> Any:
+        requests.append(kwargs)
+        return streams.pop(0)
+
+    client = SimpleNamespace(responses=SimpleNamespace(create=create))
     agent = Agent(llm=LLM("m", client=client), role="Calc", goal="Add", tools=[add])
-    with pytest.raises(AgentConfigurationError):
-        next(agent.stream("add"))
+    run = agent.stream("add")
+    events = list(run)
+    assert [event.type for event in events] == [
+        "tool_call",
+        "tool_result",
+        "text_delta",
+        "text_delta",
+        "completed",
+    ]
+    assert events[0].tool_call is not None and events[0].tool_call.name == "add"
+    assert events[1].tool_execution is not None and events[1].tool_execution.output == "5"
+    final = events[-1].result
+    assert final is not None and final.output == "hello" and run.result is final
+    assert final.steps[0].tool_executions[0].output == "5"
+    assert requests[1]["input"][-1] == {
+        "type": "function_call_output",
+        "call_id": "c1",
+        "output": "5",
+    }
+    assert all(request["stream"] is True for request in requests)
 
 
 def test_incomplete_event_reports_reason() -> None:

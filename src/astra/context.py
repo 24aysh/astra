@@ -6,7 +6,7 @@ import json
 from copy import deepcopy
 from dataclasses import dataclass, field
 from math import isfinite
-from typing import Any
+from typing import Any, Literal
 
 from .exceptions import AgentConfigurationError, AgentError
 
@@ -95,9 +95,20 @@ class Conversation:
 
 @dataclass(frozen=True)
 class ContextPolicy:
+    """Token budget for an agent's requests.
+
+    ``token_counter="estimate"`` (the default) sizes requests locally: it starts from the
+    provider-reported input tokens of the previous request and adds about one token per four
+    characters of new items. It makes no extra API calls and works with any
+    OpenAI-compatible provider. ``"provider"`` asks the Responses input-token counting
+    endpoint before every request: exact, but one extra API call each time.
+    Compaction itself always calls the provider's ``responses.compact`` endpoint.
+    """
+
     max_context_tokens: int
     output_reserve: int = 1024
     compact_at_ratio: float = 0.8
+    token_counter: Literal["estimate", "provider"] = "estimate"
 
     def __post_init__(self) -> None:
         if (
@@ -108,6 +119,7 @@ class ContextPolicy:
             or type(self.compact_at_ratio) not in (int, float)
             or not isfinite(self.compact_at_ratio)
             or not 0 < self.compact_at_ratio < 1
+            or self.token_counter not in ("estimate", "provider")
         ):
             raise AgentConfigurationError("Invalid context policy.")
 

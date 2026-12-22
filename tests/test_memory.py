@@ -423,7 +423,7 @@ def test_M13_M14_recall_budget_and_failure_before_generation(tmp_path: Path) -> 
         llm=LLM("m", client=client),
         role="Assistant",
         goal="Answer",
-        context=ContextPolicy(100, output_reserve=10),
+        context=ContextPolicy(100, output_reserve=10, token_counter="provider"),
         memory=MemoryPolicy(subject, auto_update=False),
     )
     with pytest.raises(ContextBudgetExceededError):

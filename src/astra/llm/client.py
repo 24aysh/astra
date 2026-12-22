@@ -4,7 +4,7 @@ import asyncio
 import logging
 import os
 import time
-from collections.abc import AsyncGenerator, AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, AsyncIterator, Generator, Iterator, Sequence
 from contextlib import aclosing
 from copy import deepcopy
 from typing import Any, cast
@@ -222,7 +222,9 @@ class LLM:
         request["stream"] = True
         return request
 
-    def _stream(self, request: dict[str, Any], message_count: int) -> Iterator[StreamEvent]:
+    def _stream(
+        self, request: dict[str, Any], message_count: int
+    ) -> Generator[StreamEvent, None, None]:
         started = time.monotonic()
         if self._client is not None:
             yield from self._stream_with_retries(
@@ -371,10 +373,7 @@ class LLM:
                 StreamEvent("text_delta", delta=delta) if isinstance(delta, str) and delta else None
             )
         if event_type == "response.completed":
-            completed = normalize(event.response)
-            if completed.tool_calls:
-                raise LLMError("Streaming tool calls are unsupported.")
-            return completed
+            return normalize(event.response)
         if event_type == "response.incomplete":
             details = getattr(getattr(event, "response", None), "incomplete_details", None)
             reason = getattr(details, "reason", None)

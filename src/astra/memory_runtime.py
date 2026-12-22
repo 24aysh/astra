@@ -388,6 +388,7 @@ def update_memory(
             tools=[remember],
             max_iterations=policy.max_memory_iterations,
             max_tool_calls=policy.max_memory_tool_calls,
+            tool_errors="raise",
         )
         extracted = agent.run(MEMORY_EXTRACTION_PREFIX + "\n\n" + body)
         if pending:
@@ -454,6 +455,7 @@ async def aupdate_memory(
             tools=[remember],
             max_iterations=policy.max_memory_iterations,
             max_tool_calls=policy.max_memory_tool_calls,
+            tool_errors="raise",
         )
         extracted = await agent.arun(MEMORY_EXTRACTION_PREFIX + "\n\n" + body)
         if pending:

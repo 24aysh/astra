@@ -94,7 +94,8 @@ def test_C7_C8_C9_configuration_and_no_tools():
     client = ScriptedClient(final())
     plain = agent(client, tools=None)
     assert plain.tools == ()
-    assert plain.max_iterations == 8 and plain.max_tool_calls == 32
+    assert plain.max_iterations == 50 and plain.max_tool_calls == 150
+    assert plain.tool_errors == "return"
     assert plain.run("hi").iterations == 1
     assert "tools" not in client.calls[0]
     assert "Persona:" not in plain.system_prompt
@@ -205,7 +206,7 @@ def test_C14_invalid_batch_has_no_effect(arguments):
         )
     )
     with pytest.raises(ToolCallError) as caught:
-        agent(client, tools=[mark]).run("go")
+        agent(client, tools=[mark], tool_errors="raise").run("go")
     assert caught.value.tool_call_id == "bad"
     assert caught.value.reason == "invalid_arguments"
     assert touched == [] and len(client.calls) == 1
@@ -214,7 +215,7 @@ def test_C14_invalid_batch_has_no_effect(arguments):
 def test_C15_unknown_and_duplicate_ids():
     client = ScriptedClient(tool_reply(("id", "missing", "{}")))
     with pytest.raises(ToolCallError) as caught:
-        agent(client).run("go")
+        agent(client, tool_errors="raise").run("go")
     assert caught.value.reason == "unknown_tool"
     client = ScriptedClient(
         tool_reply(("id", "add", '{"a":1,"b":2}'), ("id", "add", '{"a":3,"b":4}'))
@@ -233,7 +234,7 @@ def test_C16_C17_tool_failure_and_outputs():
 
     client = ScriptedClient(tool_reply(("id", "fail", "{}")))
     with pytest.raises(ToolExecutionError) as caught:
-        agent(client, tools=[fail]).run("go")
+        agent(client, tools=[fail], tool_errors="raise").run("go")
     assert caught.value.__cause__ is failure and len(client.calls) == 1
     assert "boom" not in str(caught.value)
 
@@ -244,7 +245,7 @@ def test_C16_C17_tool_failure_and_outputs():
 
     client = ScriptedClient(tool_reply(("id", "wrong", "{}")))
     with pytest.raises(ToolExecutionError):
-        agent(client, tools=[wrong]).run("go")
+        agent(client, tools=[wrong], tool_errors="raise").run("go")
 
 
 @pytest.mark.parametrize(

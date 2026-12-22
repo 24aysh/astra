@@ -120,7 +120,7 @@ def test_D1_D2_D4_D21_continuation_and_branching():
 
 
 def test_D5_D6_binding_and_defensive_copies():
-    responses = Responses([reply("one")])
+    responses = Responses([reply("one", reasoning=True), reply("two"), reply("three")])
     subject = agent(responses)
     first = subject.run("hi", conversation=Conversation()).conversation
     assert first is not None
@@ -128,22 +128,42 @@ def test_D5_D6_binding_and_defensive_copies():
     copied[0]["content"] = "altered"
     assert first.items[0]["content"] == "hi"
     assert first.clear().items == () and first.model == "m"
-    different = Agent(llm=subject.llm, role="Other", goal="Answer")
-    with pytest.raises(AgentConfigurationError):
-        different.run("hi", conversation=first)
     with pytest.raises(AgentConfigurationError):
         subject.run("hi", conversation=object())
+    # A changed system prompt keeps the conversation as is.
+    different = Agent(llm=subject.llm, role="Other", goal="Answer", instructions="Today is Monday.")
+    continued = different.run("again", conversation=first)
+    assert responses.created[1]["input"][0]["content"] == different.system_prompt
+    assert {"type": "reasoning", "encrypted_content": "cipher"} in responses.created[1]["input"]
+    assert continued.conversation is not None
+    # A changed model drops model-specific reasoning items and keeps the rest.
+    other_model = Agent(
+        llm=LLM("other", client=SimpleNamespace(responses=responses)), role="Helper", goal="Answer"
+    )
+    moved = other_model.run("hi", conversation=first)
+    sent = responses.created[2]["input"]
+    assert all(item.get("type") != "reasoning" for item in sent)
+    assert sent[1] == {"role": "user", "content": "hi"}
+    assert moved.conversation is not None and moved.conversation.model == "other"
+
+
+def test_D5_compacted_conversation_cannot_change_model():
+    responses = Responses([reply("one")])
+    first = agent(responses).run("hi", conversation=Conversation()).conversation
+    assert first is not None
+    packed = Conversation._from_items(
+        [{"type": "compaction", "encrypted_content": "packed"}], "m", "digest"
+    )
     other_model = Agent(
         llm=LLM("other", client=SimpleNamespace(responses=responses)), role="Helper", goal="Answer"
     )
     with pytest.raises(AgentConfigurationError):
-        other_model.run("hi", conversation=first)
-    assert len(responses.created) == 1
+        other_model.run("hi", conversation=packed)
 
 
 def test_D8_D9_D12_count_and_compact_payload():
     responses = Responses([reply("one"), reply("two")], counts=[5, 90, 20, 30])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     first = subject.run("first", conversation=Conversation())
     assert first.input_token_counts == [5]
     assert first.conversation is not None
@@ -167,7 +187,7 @@ def test_D8_D9_D12_count_and_compact_payload():
 
 def test_D15_D16_failure_is_atomic():
     responses = Responses([reply("one")], counts=[5, 100, 20, 95])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     original = subject.run("first", conversation=Conversation()).conversation
     assert original is not None
     with pytest.raises(ContextBudgetExceededError) as caught:
@@ -185,7 +205,7 @@ def test_D14_D19_retained_compaction_items_and_threshold():
         counts=[5, 72, 20, 80],
         compacted=[retained, compressed],
     )
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     first = subject.run("first", conversation=Conversation())
     assert first.conversation is not None
     second = subject.run("second", conversation=first.conversation)
@@ -197,7 +217,7 @@ def test_D14_D19_retained_compaction_items_and_threshold():
 
 def test_D7_D20_oversized_history_and_count_failure_are_atomic():
     responses = Responses([reply("one")], counts=[5, 90, 101])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     original = subject.run("first", conversation=Conversation()).conversation
     assert original is not None
     with pytest.raises(ContextBudgetExceededError) as caught:
@@ -218,7 +238,7 @@ def test_D7_malformed_compaction_is_rejected_before_recount():
         counts=[5, 90, 20],
         compacted=[{"type": "unrecognized", "content": "unsafe"}],
     )
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     original = subject.run("first", conversation=Conversation()).conversation
     assert original is not None
     with pytest.raises(AgentError):
@@ -235,7 +255,7 @@ def test_D22_count_and_compaction_logs_exclude_sensitive_values(caplog):
         llm=LLM("private-key", api_key="private-key", client=client),
         role="Private role",
         goal="Keep secrets",
-        context=ContextPolicy(100, output_reserve=10),
+        context=ContextPolicy(100, output_reserve=10, token_counter="provider"),
     )
     with caplog.at_level(logging.DEBUG, logger="astra"):
         first = subject.run("private-input", conversation=Conversation())
@@ -259,7 +279,7 @@ def test_D22_count_and_compaction_logs_exclude_sensitive_values(caplog):
 
 def test_D18_explicit_compact():
     responses = Responses([reply("one")], counts=[5, 20, 10])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     original = subject.run("first", conversation=Conversation()).conversation
     assert original is not None
     result = subject.compact(original)
@@ -273,7 +293,7 @@ def test_D18_explicit_compact():
 @pytest.mark.asyncio
 async def test_D4_D7_D22_async_branches_and_cancellation(caplog):
     responses = AsyncResponses([reply("one"), reply("two")], counts=[5, 5])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     initial = Conversation()
     with caplog.at_level(logging.DEBUG, logger="astra"):
         first, second = await asyncio.gather(
@@ -372,7 +392,7 @@ def test_D17_later_tool_request_compacts_only_completed_history():
         role="Helper",
         goal="Answer",
         tools=[add],
-        context=ContextPolicy(100, output_reserve=10),
+        context=ContextPolicy(100, output_reserve=10, token_counter="provider"),
     )
     first = subject.run("old user", conversation=Conversation())
     assert first.conversation is not None
@@ -413,7 +433,7 @@ def test_D16_current_run_tool_output_is_not_trimmed():
         role="Helper",
         goal="Answer",
         tools=[large],
-        context=ContextPolicy(100, output_reserve=10),
+        context=ContextPolicy(100, output_reserve=10, token_counter="provider"),
     )
     original = Conversation()
     with pytest.raises(ContextBudgetExceededError) as caught:
@@ -427,7 +447,7 @@ def test_D16_current_run_tool_output_is_not_trimmed():
 @pytest.mark.asyncio
 async def test_D8_D18_async_count_and_explicit_compact():
     responses = AsyncResponses([reply("one")], counts=[5, 20, 10])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     first = await subject.arun("hi", conversation=Conversation())
     assert first.conversation is not None
     compacted = await subject.acompact(first.conversation)
@@ -440,7 +460,7 @@ async def test_D8_D18_async_count_and_explicit_compact():
 @pytest.mark.asyncio
 async def test_D7_async_count_cancellation_preserves_conversation():
     responses = AsyncResponses([reply("one")], counts=[5])
-    subject = agent(responses, ContextPolicy(100, output_reserve=10))
+    subject = agent(responses, ContextPolicy(100, output_reserve=10, token_counter="provider"))
     first = await subject.arun("first", conversation=Conversation())
     assert first.conversation is not None
     started = asyncio.Event()

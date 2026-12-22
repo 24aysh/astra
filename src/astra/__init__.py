@@ -2,9 +2,12 @@
 
 from .agent import Agent as Agent
 from .agent import AgentResult as AgentResult
+from .agent import AgentStream as AgentStream
+from .agent import AsyncAgentStream as AsyncAgentStream
 from .agent import DelegationRecord as DelegationRecord
 from .agent import Step as Step
 from .agent import ToolExecution as ToolExecution
+from .agent import partial_result as partial_result
 from .checkpoint import Checkpoint as Checkpoint
 from .checkpoint import SQLiteCheckpointer as SQLiteCheckpointer
 from .context import CompactionEvent as CompactionEvent

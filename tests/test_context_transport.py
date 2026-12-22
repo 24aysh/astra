@@ -59,7 +59,12 @@ def test_D8_D10_D13_real_sdk_transport(monkeypatch):
     monkeypatch.setattr(openai, "OpenAI", factory)
     llm = LLM("m", api_key="secret", base_url="https://example.invalid/v1")
     assert llm.count_input_tokens([Message(role="user", content="hi")]) == 5
-    agent = Agent(llm=llm, role="Helper", goal="Answer", context=ContextPolicy(100, 10))
+    agent = Agent(
+        llm=llm,
+        role="Helper",
+        goal="Answer",
+        context=ContextPolicy(100, 10, token_counter="provider"),
+    )
     result = agent.run("hi", conversation=Conversation())
     assert result.conversation is not None
     compacted = agent.compact(result.conversation)
@@ -125,7 +130,12 @@ async def test_D8_D10_D18_async_sdk_transport(monkeypatch):
     monkeypatch.setattr(openai, "AsyncOpenAI", factory)
     llm = LLM("m", api_key="secret", base_url="https://example.invalid/v1")
     assert await llm.acount_input_tokens([Message(role="user", content="hi")]) == 7
-    agent = Agent(llm=llm, role="Helper", goal="Answer", context=ContextPolicy(100, 10))
+    agent = Agent(
+        llm=llm,
+        role="Helper",
+        goal="Answer",
+        context=ContextPolicy(100, 10, token_counter="provider"),
+    )
     run = await agent.arun("hi", conversation=Conversation())
     assert run.conversation is not None
     compacted = await agent.acompact(run.conversation)
